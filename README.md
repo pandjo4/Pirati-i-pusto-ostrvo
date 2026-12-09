@@ -1,37 +1,82 @@
-# Pirati i pusto ostrvo (Triviador za 2–4 kapetana)
+# Pirati i pusto ostrvo
 
-Multiplayer kviz-strategija po pravilima Triviadora. Server je autoritativan (Node + Express + Socket.IO), klijent je čist HTML/CSS/JS prilagođen mobitelu.
+Multiplayer kviz-osvajanje teritorija za 2 ili 3 igrača. Interfejs je na bosanskom jeziku.
 
-## Pokretanje lokalno
+## Struktura
+
+```text
+pirati-i-pusto-ostrvo/
+├── server.js
+├── package.json
+├── questions-data.json
+├── README.md
+└── public/
+    ├── index.html
+    ├── style.css
+    ├── game.js
+    └── questions.js
+```
+
+## Lokalno pokretanje
+
+Potrebni su Node.js 18 ili noviji i npm.
+
 ```bash
 npm install
-npm start          # http://localhost:3000
+npm start
 ```
-Otvori u više kartica: u jednoj napravi sobu, u drugim se pridruži kodom (ili linkom `?room=KOD`).
 
-## GitHub + Render
-1. Push na GitHub (`git init`, `git add .`, `git commit`, `git push`).
-2. Render → New + → Web Service → poveži repozitorij.
-3. Build Command: `npm install` • Start Command: `npm start` • Runtime: Node.
-4. Server sluša na `process.env.PORT`. Zdravlje: `/health`.
+Otvori http://localhost:3000. Za testiranje više igrača otvori adresu u više kartica ili različitih preglednika. Kreiraj sobu u jednoj kartici, a u drugoj se pridruži pomoću koda.
 
-Napomena: stanje soba je u memoriji, pa se partije gube pri restartu Rendera (besplatni plan uspava servis nakon neaktivnosti). Igrač koji ponovo učita stranicu automatski se vraća u partiju (token u localStorage).
+## GitHub
 
-## Tok partije
-1. **Tvrđave** – redom, svaka 1000 bodova, ne smiju se dodirivati.
-2. **Širenje (bez pitanja)** – zmijskim redom (1-2-3-3-2-1…) svako uzima polje (+200). Obavezno susjedno polju koje već imaš (npr. s A1 → A2 ili B1); ako takvih nema, bilo koje slobodno.
-3. **Bitka** (4 ili 6 krugova) – svaki igrač napada jednom po krugu. Napadač i branilac dobiju isto pitanje s 4 odgovora; oboje tačno → pitanje procjene (broj).
-   - Krug 1: samo susjedna polja, tvrđave sigurne. Srednji krugovi: susjedna polja + tvrđave. Zadnji krug: bilo koje polje; prvi napada vodeći.
-   - Osvojeno polje: napadač +400, branilac gubi vrijednost polja; polje poslije vrijedi 400. Uspješna odbrana tačnim odgovorom: +100.
-   - Tvrđava: 3 uzastopna duela (po kula). Pad zadnje kule = napadač preuzima sve bodove i polja, branilac ispada. Ruševina vrijedi 1000.
-   - 🔱 Top dometa: jednom po igri napadneš bilo koje tuđe polje u srednjim krugovima.
-4. Pobjednik: najviše bodova; neriješeno → pitanje procjene.
-
-## Dodavanje pitanja
-`questions.js`: `MC` = `[pitanje, TAČAN, pogrešan, pogrešan, pogrešan]` (server miješa redoslijed), `GUESS` = `[pitanje, broj, objašnjenje]`.
-
-## Test s botovima
 ```bash
-FAST=1 PORT=3111 node server.js &
-PLAYERS=3 PORT=3111 npm test
+git init
+git add .
+git commit -m "Prva verzija igre Pirati i pusto ostrvo"
+git branch -M main
+git remote add origin https://github.com/TV korisnicko-ime/ime-repozitorija.git
+git push -u origin main
 ```
+
+Zamijeni URL svojim GitHub repozitorijem.
+
+## Render
+
+1. Na Renderu izaberi **New + → Web Service**.
+2. Poveži GitHub repozitorij.
+3. Runtime: **Node**.
+4. Build Command: `npm install`
+5. Start Command: `npm start`
+6. Kreiraj servis. Server sluša na `process.env.PORT`, a Socket.IO koristi isti HTTP server.
+7. Otvori dodijeljeni `https://...onrender.com` URL. WebSocket veza se uspostavlja automatski.
+
+## Pravila implementirana u ovoj verziji
+
+- Mapa je okvir 5 × 8: vanjski prsten je more, a unutrašnjih 3 × 6 ćelija čini 18 teritorija.
+- Svaki igrač postavlja jedan zamak s tri kule i početnih 1.000 bodova.
+- Nakon postavljanja zamkova svaki igrač zauzima po jednu besplatnu susjednu teritoriju.
+- Neutralna teritorija vrijedi +200 bodova. Napad na protivničku običnu teritoriju donosi napadaču +400 bodova, a braniocu se oduzima vrijednost teritorije. Uspješna odbrana donosi +100 bodova.
+- Napad na zamak ruši jednu kulu i donosi +250 bodova. Rušenjem treće kule napadač preuzima sve teritorije poraženog igrača.
+- Svi odgovori su cijeli brojevi. Pobjednik izazova je najbliži tačnom odgovoru; pri jednakom odstupanju prednost ima raniji odgovor.
+- Partija se završava eliminacijom svih osim jednog igrača ili nakon odabranog broja izazova/krugova.
+
+## Važne tehničke napomene
+
+Server je autoritativan: čuva sobe, teritorije, bodove, rokove i rezultate izazova. Preglednici šalju samo namjeru (izbor polja ili broj), a server provjerava potez i emituje novo stanje preko Socket.IO. Stanje soba se čuva u memoriji procesa, pa se gubi pri ponovnom pokretanju Render servisa; za trajne partije bila bi potrebna baza podataka. Za javno takmičarsko okruženje preporučuje se dodatna zaštita od ponovnog povezivanja, validacija nadimaka i ograničavanje pokušaja.
+
+## Baza pitanja
+
+Uključeno je 68 brojčanih pitanja na bosanskom jeziku. Odgovori su brojevi, uz kratko objašnjenje nakon izazova.
+
+## Cutscene napada
+
+Kad jedan igrac napadne drugog, prikaze se slika preko cijelog ekrana oko 1 sekundu, pa tek onda krene pitanje (vrijeme za odgovor se ne skracuje). Slike idu u folder `public/cutscenes/`, format 16:9 (npr. 1344 x 756), a ime je `napadac-branilac`:
+
+```text
+crveni-plavi    crveni-zeleni
+plavi-crveni    plavi-zeleni
+zeleni-crveni   zeleni-plavi
+```
+
+Dozvoljene ekstenzije: jpg, jpeg, png, webp. Ako neka slika ne postoji, prikazuje se automatska zamjenska cutscena u bojama igraca. Redoslijed boja: prvi igrac u sobi je crveni, drugi plavi, treci zeleni.

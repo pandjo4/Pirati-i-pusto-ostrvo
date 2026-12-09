@@ -1,10 +1,13 @@
 {
   "name": "pirati-i-pusto-ostrvo",
-  "version": "2.0.0",
-  "description": "Triviador za prijatelje: Pirati i pusto ostrvo",
+  "version": "1.0.0",
+  "description": "Bosanska multiplayer kviz-strate\u0161ka igra",
   "main": "server.js",
-  "scripts": { "start": "node server.js", "test": "node test-bots.js" },
-  "engines": { "node": ">=18" },
-  "dependencies": { "express": "^4.21.2", "socket.io": "^4.8.1" },
-  "devDependencies": { "socket.io-client": "^4.8.1" }
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "socket.io": "^4.8.1"
+  }
 }
