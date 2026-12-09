@@ -109,103 +109,152 @@ function renderPlayers() {
     const bases = S.tiles.filter(t => t.owner === p.idx && t.base).reduce((a, t) => a + t.towers, 0);
     const cnt = S.tiles.filter(t => t.owner === p.idx).length;
     return `<div class="pc ${act.includes(p.idx) ? "active" : ""} ${p.alive ? "" : "dead"} ${p.idx === S.you ? "me" : ""}" data-i="${p.idx}" style="--c:${p.color}">
-      <div class="n">${esc(p.name)}</div><div class="s">${p.score}</div>
-      <div class="m">${p.alive ? `<span title="Polja">${cnt} polja</span><span title="Kule">${bases} kula</span>` : "<span>ispao</span>"}${p.alive && p.wings && S.phase === "attack" ? '<span class="topTag" title="Top dometa">top</span>' : ""}${p.connected ? "" : '<span class="off">offline</span>'}</div></div>`;
+      <div class="n"><i class="hat">&#9760;</i>${esc(p.name)}</div><div class="s" data-v="${p.score}">${shown[p.idx] ?? p.score}</div>${bases ? hpBar(bases) : ""}
+      <div class="m">${p.alive ? `<span title="Polja">${cnt} polja</span>` : "<span>ispao</span>"}${p.alive && p.wings && S.phase === "attack" ? '<span class="topTag" title="Top dometa">top</span>' : ""}${p.connected ? "" : '<span class="off">offline</span>'}</div></div>`;
   }).join("");
+  S.players.forEach(p => countUp(p.idx, p.score));
 }
+const shown = {};
+function countUp(i, to) {
+  const from = shown[i] ?? to, t0 = performance.now(); shown[i] = from;
+  const step = now => { const k = Math.min(1, (now - t0) / 700); shown[i] = Math.round(from + (to - from) * k); const el = document.querySelector(`.pc[data-i="${i}"] .s`); if (!el || +el.dataset.v !== to) return; el.textContent = shown[i]; el.classList.toggle("bump", k < 1); if (k < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+const hpBar = (n, hit) => `<span class="hp n${n}">${[0, 1, 2].map(k => `<i class="${k < n ? "on" : k === n && hit ? "break" : ""}"></i>`).join("")}</span>`;
 
 // ---------- mapa ----------
 function mulberry(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
-const KIND = { sand: ["#efdca2", "#e0c985"], jungle: ["#86b86c", "#6fa457"], rock: ["#b1a89c", "#9b9185"], swamp: ["#93a97a", "#7f9768"] };
-function drawDecor(g, kind) {
-  if (kind === "sand") { mk("path", { d: "M0 4q6-7 12 0t12 0", fill: "none", stroke: "#b99a4a", "stroke-width": 2.5, "stroke-linecap": "round" }, g); mk("circle", { cx: 6, cy: 11, r: 1.8, fill: "#b99a4a" }, g); mk("circle", { cx: 17, cy: 10, r: 1.8, fill: "#b99a4a" }, g); }
-  else if (kind === "jungle") { mk("rect", { x: 7, y: 2, width: 3, height: 9, fill: "#6b4a22" }, g); mk("circle", { cx: 8.5, cy: -1, r: 7, fill: "#3f7a3a" }, g); mk("rect", { x: 18, y: 5, width: 2.5, height: 7, fill: "#6b4a22" }, g); mk("circle", { cx: 19, cy: 3, r: 5, fill: "#4e8d46" }, g); }
-  else if (kind === "rock") { mk("path", { d: "M0 11L7 0L14 11Z", fill: "#7d7367" }, g); mk("path", { d: "M10 11L17 3L25 11Z", fill: "#968c7f" }, g); }
-  else { mk("path", { d: "M4 11V0M12 11V-4M20 11V1", stroke: "#5b7a4a", "stroke-width": 2.5, "stroke-linecap": "round", fill: "none" }, g); mk("ellipse", { cx: 12, cy: -5, rx: 2.5, ry: 4, fill: "#6d4a2a" }, g); }
-}
-const SVGNS = "http://www.w3.org/2000/svg";
-const mk = (tag, attrs = {}, parent) => { const e = document.createElementNS(SVGNS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+const add = (el, html) => el.insertAdjacentHTML("beforeend", html);
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+let P = [], prevT = null, lastDuel = null;
 function coordOf(id) { return String.fromCharCode(65 + id % S.map.cols) + (Math.floor(id / S.map.cols) + 1); }
 function neighborsOf(id) {
   const { cols, rows } = S.map, c = id % cols, r = Math.floor(id / cols), o = [];
   if (r > 0) o.push(id - cols); if (r < rows - 1) o.push(id + cols); if (c > 0) o.push(id - 1); if (c < cols - 1) o.push(id + 1); return o;
 }
+const palm = (x, y, s, d) => `<g transform="translate(${x} ${y}) scale(${s})"><ellipse cx="3" cy="14" rx="10" ry="3" fill="#0003"/><path d="M0 14Q4 2 1-9" stroke="#80532a" stroke-width="3.5" fill="none" stroke-linecap="round"/><g class="sway" style="animation-delay:-${d}s"><path d="M1-9Q-10-18-17-6Q-8-11 1-9Q-6-24 8-23Q1-18 1-9Q11-22 19-11Q9-14 1-9Q15-9 14 3Q10-6 1-9Z" fill="#2f8f46" stroke="#16592b" stroke-width="1"/><circle cx="0" cy="-7" r="2.6" fill="#7a4a20"/><circle cx="4" cy="-7" r="2.6" fill="#93602c"/></g></g>`;
+const peak = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})"><ellipse cy="11" rx="20" ry="4" fill="#0003"/><path d="M-19 11L-3-17L15 11Z" fill="#8d8a93"/><path d="M-3-17L15 11H1Z" fill="#5f5c69"/><path d="M-3-17L-10-5L-5-8L-2-4L2-8L5-5Z" fill="#fff"/></g>`;
+const bush = (x, y) => `<g transform="translate(${x} ${y})" fill="#3c9a4b"><circle cx="-5" cy="1" r="5"/><circle cx="5" cy="2" r="4"/><circle cy="-3" r="6" fill="#58b95a"/></g>`;
+function decor(t, x, y, R) {
+  const d = (R() * 4).toFixed(1);
+  if (t.id === 8) return `<g transform="translate(${x + 24} ${y - 22})"><path d="M-22 14L-7-12H7L22 14Z" fill="#6b4a44"/><path d="M-7-12H7L4-3L1-7L-3 0Z" fill="#ff7a1a" class="glow"/>${[0, 1, 2].map(i => `<circle class="smoke" cy="-16" r="6" fill="#ddd" style="animation-delay:-${i * 1.3}s"/>`).join("")}</g>` + peak(x - 29, y + 20, .6);
+  if (t.kind === "jungle") return palm(x + 28, y - 22, 1, d) + palm(x - 32, y + 8, .75, d / 2) + bush(x + 30, y + 22) + bush(x - 18, y + 34);
+  if (t.kind === "rock") return peak(x + 25, y - 24, .85) + peak(x - 31, y + 14, .55) + `<path transform="translate(${x + 30} ${y + 24})" d="M-7 4L-4-4L4-5L8 4Z" fill="#6f6b76"/>`;
+  if (t.kind === "swamp") return `<ellipse cx="${x - 20}" cy="${y + 25}" rx="19" ry="9" fill="#3f7d72"/><ellipse cx="${x + 28}" cy="${y - 20}" rx="14" ry="7" fill="#3f7d72"/>${[0, 1, 2].map(i => `<circle class="bubble" cx="${x - 28 + i * 8}" cy="${y + 27}" r="2.5" fill="#c8fff0" style="animation-delay:-${i}s"/>`).join("")}` + palm(x + 31, y + 12, .6, d);
+  return palm(x + 29, y - 20, .8, d) + `<g transform="translate(${x - 29} ${y + 20})"><path d="M-9-2Q0-12 9-2V7H-9Z" fill="#9a5b24" stroke="#4a2a0c" stroke-width="1.5"/><path d="M-9 0H9" stroke="#ffd34d" stroke-width="2.5"/><circle class="glow" cy="1" r="2.5" fill="#fff6b0"/></g><path transform="translate(${x + 28} ${y + 25})" d="M0-7L2-2L7-2L3 1L5 6L0 3L-5 6L-3 1L-7-2L-2-2Z" fill="#f0844f"/>`;
+}
+const KIND = { sand: ["#ffe9a8", "#e8bd62"], jungle: ["#8fd36a", "#3e9348"], rock: ["#c9c3c6", "#8b8290"], swamp: ["#a6c77a", "#5d8456"] };
+const fort = `<ellipse cy="14" rx="30" ry="6" fill="#0004"/>
+<g class="t2"><path d="M-9 12V-22H-12V-30H-7V-26H-3V-30H3V-26H7V-30H12V-22H9V12Z"/><path class="flag" d="M0-30V-45L16-40L0-36"/></g>
+<g class="t0"><path d="M-27 13V-10H-29V-18H-24V-15H-21V-18H-16V-15H-13V-10H-15V13Z"/><path class="flag" d="M-21-18V-31L-9-27L-21-23"/></g>
+<g class="t1"><path d="M15 13V-10H13V-18H16V-15H21V-18H24V-15H29V-10H27V13Z"/><path class="flag" d="M21-18V-31L33-27L21-23"/></g>
+<path class="wall" d="M-17 14V-3H-12V1H-6V-3H0V1H6V-3H12V1H17V14Z"/><path d="M-5 14V8a5 5 0 0 1 10 0V14Z" fill="#4a2a12"/><path d="M-2-17h4v7h-4zM-23-5h3v6h-3zM20-5h3v6h-3z" fill="#ffd34d"/>`;
 function buildMap() {
   const { cols, rows, seed } = S.map, R = mulberry(seed), U = 100, svg = $("map");
-  svg.innerHTML = "";
   const W = cols * U + 160, H = rows * U + 160;
   svg.setAttribute("viewBox", `-80 -80 ${W} ${H}`);
-  const defs = mk("defs", {}, svg);
-  const g1 = mk("linearGradient", { id: "sea", x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
-  mk("stop", { offset: "0", "stop-color": "#1d7aa0" }, g1); mk("stop", { offset: "1", "stop-color": "#0c3f5e" }, g1);
-  const pat = mk("pattern", { id: "wv", width: 60, height: 30, patternUnits: "userSpaceOnUse" }, defs);
-  mk("path", { d: "M0 15 Q15 5 30 15 T60 15", fill: "none", stroke: "#ffffff22", "stroke-width": 2 }, pat);
-  const fl = mk("filter", { id: "shadow", x: "-20%", y: "-20%", width: "140%", height: "140%" }, defs);
-  mk("feDropShadow", { dx: 0, dy: 8, stdDeviation: 7, "flood-color": "#000", "flood-opacity": .55 }, fl);
-  mk("rect", { x: -80, y: -80, width: W, height: H, fill: "url(#sea)" }, svg);
-  const wv = mk("g", { class: "wave" }, svg); mk("rect", { x: -80, y: -80, width: W + 80, height: H, fill: "url(#wv)" }, wv);
-  // vrhovi
-  const V = []; for (let i = 0; i <= rows; i++) { V[i] = []; for (let j = 0; j <= cols; j++) { const edge = i === 0 || j === 0 || i === rows || j === cols; const a = edge ? 15 : 14; V[i][j] = [j * U + (R() - .5) * 2 * a, i * U + (R() - .5) * 2 * a]; } }
-  const mids = {};
-  const mid = (a, b, ia, ib, boundary) => {
-    const k = ia < ib ? ia + "_" + ib : ib + "_" + ia; if (mids[k]) return mids[k];
-    const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1, amp = boundary ? 20 : 11, j = (R() - .5) * 2 * amp;
-    return mids[k] = [(a[0] + b[0]) / 2 - dy / L * j, (a[1] + b[1]) / 2 + dx / L * j];
+  const V = []; for (let i = 0; i <= rows; i++) { V[i] = []; for (let j = 0; j <= cols; j++) V[i][j] = [j * U + (R() - .5) * 24, i * U + (R() - .5) * 24]; }
+  const cache = {};
+  const rough = (a, b, amp, n) => { if (!n) return [a]; const k = (R() - .5) * amp, m = [(a[0] + b[0]) / 2 - (b[1] - a[1]) * k, (a[1] + b[1]) / 2 + (b[0] - a[0]) * k]; return rough(a, m, amp, n - 1).concat(rough(m, b, amp, n - 1)); };
+  const edge = ([i, j], [k, l]) => {
+    const x = i * (cols + 1) + j, y = k * (cols + 1) + l, key = Math.min(x, y) + "_" + Math.max(x, y);
+    const [a, b] = x < y ? [V[i][j], V[k][l]] : [V[k][l], V[i][j]];
+    const coast = (i === k && (i === 0 || i === rows)) || (j === l && (j === 0 || j === cols));
+    const e = cache[key] || (cache[key] = rough(a, b, coast ? .34 : .22, 3).concat([b]));
+    return (x < y ? e : e.slice().reverse()).slice(0, -1);
   };
-  const polys = [];
-  for (let id = 0; id < cols * rows; id++) {
-    const r = Math.floor(id / cols), c = id % cols, vi = (i, j) => i * (cols + 1) + j;
-    const C = [[r, c], [r, c + 1], [r + 1, c + 1], [r + 1, c]], pts = [];
-    for (let k = 0; k < 4; k++) {
-      const [i1, j1] = C[k], [i2, j2] = C[(k + 1) % 4];
-      const A = V[i1][j1], B = V[i2][j2];
-      const bd = (i1 === i2 && (i1 === 0 || i1 === rows)) || (j1 === j2 && (j1 === 0 || j1 === cols));
-      pts.push(A, mid(A, B, vi(i1, j1), vi(i2, j2), bd));
-    }
-    polys.push({ pts, cx: (V[r][c][0] + V[r][c + 1][0] + V[r + 1][c + 1][0] + V[r + 1][c][0]) / 4, cy: (V[r][c][1] + V[r][c + 1][1] + V[r + 1][c + 1][1] + V[r + 1][c][1]) / 4 });
-  }
-  const d = p => "M" + p.pts.map(q => q[0].toFixed(1) + " " + q[1].toFixed(1)).join("L") + "Z";
-  // plaža + sjena
-  const sh = mk("g", { filter: "url(#shadow)" }, svg);
-  polys.forEach(p => mk("path", { d: d(p), fill: "#f4e7bd", stroke: "#f4e7bd", "stroke-width": 20, "stroke-linejoin": "round" }, sh));
-  polys.forEach(p => mk("path", { d: d(p), fill: "#f4e7bd", stroke: "#fff6", "stroke-width": 26, "stroke-linejoin": "round", opacity: .35 }, svg));
-  const gt = mk("g", { id: "tiles" }, svg);
+  P = S.tiles.map(t => {
+    const r = Math.floor(t.id / cols), c = t.id % cols, C = [[r, c], [r, c + 1], [r + 1, c + 1], [r + 1, c]];
+    const pts = C.flatMap((p, k) => edge(p, C[(k + 1) % 4]));
+    return { d: "M" + pts.map(q => q[0].toFixed(1) + " " + q[1].toFixed(1)).join("L") + "Z", x: C.reduce((s, [i, j]) => s + V[i][j][0] / 4, 0), y: C.reduce((s, [i, j]) => s + V[i][j][1] / 4, 0) };
+  });
+  const all = P.map(p => p.d).join("");
+  const ring = (w, col, extra = "") => `<path d="${all}" fill="${col}" stroke="${col}" stroke-width="${w}" stroke-linejoin="round" ${extra}/>`;
+  const ship = (x, y, s, d) => `<g transform="translate(${x} ${y}) scale(${s})"><g class="sail" style="animation-delay:-${d}s"><path d="M-22 6H22L14 18H-14Z" fill="#6b3d18"/><path d="M0 6V-30" stroke="#3b2410" stroke-width="2.5"/><path d="M2-27Q22-16 2-2ZM-3-22Q-18-12-3-2Z" fill="#fff3d6"/><path d="M0-30L12-34L0-37Z" fill="#222"/><path d="M-30 20q8-5 15 0t15 0t15 0t15 0" stroke="#fff9" fill="none" stroke-width="2"/></g></g>`;
+  svg.innerHTML = `<defs><radialGradient id="sea" gradientUnits="userSpaceOnUse" cx="150" cy="300" r="520"><stop stop-color="#27b3c4"/><stop offset=".55" stop-color="#11719b"/><stop offset="1" stop-color="#08324f"/></radialGradient>
+  <pattern id="wv" width="70" height="40" patternUnits="userSpaceOnUse"><path d="M5 12q10-8 20 0t20 0M40 32q8-6 16 0t16 0" fill="none" stroke="#fff3" stroke-width="2" stroke-linecap="round"/></pattern>
+  ${Object.entries(KIND).map(([k, [a, b]]) => `<radialGradient id="g_${k}" cx=".4" cy=".35" r=".75"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></radialGradient>`).join("")}
+  ${P.map((p, i) => `<clipPath id="cp${i}"><path d="${p.d}"/></clipPath>`).join("")}</defs>
+  <rect x="-1500" y="-200" width="3300" height="${H + 400}" fill="url(#sea)"/><rect class="wave" x="-1500" y="-200" width="3400" height="${H + 400}" fill="url(#wv)"/>
+  <g opacity=".22">${ring(86, "#7ff5e0")}</g><g opacity=".4">${ring(56, "#8ffbe6")}</g>
+  <path class="foam" d="${all}" fill="none" stroke="#fff" stroke-width="40" stroke-linejoin="round"/><path d="${all}" fill="#1c9fb4" stroke="#1c9fb4" stroke-width="31" stroke-linejoin="round"/>
+  <g transform="translate(0 13)">${ring(24, "#8a5a2b")}</g>${ring(24, "#ffedb5")}
+  <g id="tiles"></g><g id="amb">${ship(-52, 120, .8, 0)}${ship(358, 410, .95, 3)}${ship(-55, 485, .55, 5)}
+  <g transform="translate(352 90)"><path class="sail" d="M-10 5Q0-18 8 5Z" fill="#234b5e"/></g>
+  <g transform="translate(150 -48)"><circle r="23" fill="#f6e7c1cc" stroke="#7a4a1c" stroke-width="3"/><path class="needle" d="M0-19L5 0L0 19L-5 0Z" fill="#c0392b"/><circle r="3" fill="#3b2410"/></g>
+  ${[0, 1, 2].map(i => `<g transform="translate(0 ${70 + i * 190})"><path class="gull" style="animation-delay:-${i * 7}s" d="M-9 0q4.500-6 9 0q4.500-6 9 0" fill="none" stroke="#fff" stroke-width="2.2"/></g>`).join("")}
+  ${[0, 1].map(i => `<g class="cloud" style="animation-delay:-${i * 31}s" fill="#fff" opacity=".13"><ellipse cy="${90 + i * 300}" rx="70" ry="24"/><ellipse cx="40" cy="${75 + i * 300}" rx="40" ry="22"/></g>`).join("")}</g><g id="fx"></g>`;
   S.tiles.forEach(t => {
-    const p = polys[t.id], g = mk("g", { class: "tile", "data-id": t.id }, gt);
-    mk("path", { class: "ter", d: d(p), fill: KIND[t.kind][t.id % 2] }, g);
-    mk("path", { class: "own", d: d(p), fill: "none" }, g);
-    const dec = mk("g", { class: "dec", transform: `translate(${p.cx - 28} ${p.cy + 30})` }, g); drawDecor(dec, t.kind);
-    const cr = mk("text", { class: "crd", x: p.cx - 28, y: p.cy - 30 }, g); cr.textContent = coordOf(t.id);
-    const ic = mk("g", { class: "ico", transform: `translate(${p.cx} ${p.cy - 12})` }, g);
-    const cg = mk("g", { class: "castleG" }, ic);
-    mk("path", { class: "castle", d: "M-14 12V-6H-9V-2H-5V-6H5V-2H9V-6H14V12Z" }, cg); mk("path", { class: "door", d: "M-3 12V6a3 3 0 0 1 6 0V12Z" }, cg);
-    const rg = mk("g", { class: "ruinG" }, ic);
-    mk("path", { class: "ruin", d: "M-14 12V2L-8-3L-4 1L1-6L6 0L10-2L14 3V12Z" }, rg); mk("path", { class: "crack", d: "M0 12L-2 6L2 3L0-1" }, rg);
-    mk("text", { class: "val", x: p.cx, y: p.cy + 28 }, g);
-    const tw = mk("g", { class: "tw" }, g);
-    for (let k = 0; k < 3; k++) mk("rect", { x: p.cx - 21 + k * 15, y: p.cy + 38, width: 12, height: 13, rx: 2 }, tw);
-    mk("path", { class: "hl", d: d(p) }, g);
+    const p = P[t.id], { x, y } = p, g = mk("g", { class: "tile", "data-id": t.id }, svg.querySelector("#tiles"));
+    add(g, `<path class="ter" d="${p.d}" fill="url(#g_${t.kind})"/><path class="own" d="${p.d}"/><path class="rim" d="${p.d}" clip-path="url(#cp${t.id})"/>
+    <g class="dec">${decor(t, x, y, R)}</g><text class="crd" x="${x - 30}" y="${y - 30}">${coordOf(t.id)}</text>
+    <g transform="translate(${x} ${y - 6})"><g class="castleG">${fort}</g><g class="ruinG"><path d="M-22 14V-4L-15-9L-10 0L-3-12L3 4L11-5L14 2L22-2V14Z" fill="#6d6258" stroke="#2a1a0a" stroke-width="1.5"/><circle class="smoke" cy="-8" r="6" fill="#555"/></g>
+    <g class="flagG"><ellipse cy="12" rx="9" ry="3" fill="#0005"/><path d="M0 12V-24" stroke="#3b2410" stroke-width="3"/><path class="flag" d="M1-24Q10-29 17-22T28-21V-9Q22-6 16-10T1-9Z"/><circle cy="-25" r="3" fill="#ffd34d"/></g></g>
+    <g class="badge" transform="translate(${x} ${y + 20})"><rect x="-24" y="-10" width="48" height="20" rx="10"/><text class="val" y="5.500"></text></g>
+    <g class="hpb" transform="translate(${x + 5} ${y + 40})"><rect class="frame" x="-31" y="-8" width="62" height="16" rx="5"/>${[0, 1, 2].map(k => `<rect class="seg" x="${-23 + k * 17.500}" y="-5" width="16" height="10" rx="2"/>`).join("")}<path d="M-23-3H28" stroke="#fff6" stroke-width="2"/><path class="shield" d="M-41-9H-27V1Q-28 8-34 11Q-40 8-41 1Z"/></g>
+    <path class="hl" d="${p.d}"/>`);
     g.addEventListener("click", () => onTile(t.id));
   });
-  mapKey = S.map.seed + "_" + cols;
+  mapKey = seed + "_" + cols; prevT = null; lastDuel = null;
+}
+// ---------- efekti ----------
+function fxEl(html, frames, ms, delay = 0) {
+  const f = document.querySelector("#fx"); add(f, `<g style="opacity:0">${html}</g>`);
+  const e = f.lastElementChild; e.animate(frames, { duration: ms, delay, easing: "ease-out" }).onfinish = () => e.remove();
+}
+function burst(id, color, boom, delay = 0) {
+  if (calm.matches || !P[id]) return;
+  const { x, y } = P[id], at = (dx, dy, s) => `translate(${x + dx}px,${y + dy}px) scale(${s})`;
+  fxEl(`<circle r="30" fill="none" stroke="${color}" stroke-width="7"/>`, [{ opacity: 1, transform: at(0, 0, .2) }, { opacity: 0, transform: at(0, 0, 2.4) }], 800, delay);
+  for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283, r = 35 + Math.random() * 45; fxEl(`<circle r="${3 + Math.random() * 4}" fill="${boom && i % 2 ? "#ffb52e" : color}" stroke="#fff"/>`, [{ opacity: 1, transform: at(0, 0, 1) }, { opacity: 0, transform: at(Math.cos(a) * r, Math.sin(a) * r + 18, .3) }], 900, delay); }
+  if (boom) setTimeout(() => { const m = $("map").parentElement; m.classList.remove("shake"); void m.offsetWidth; m.classList.add("shake"); }, delay);
+}
+function say(id, txt, delay = 0) {
+  if (P[id]) fxEl(`<text class="fxt">${txt}</text>`, [0, 1, 1, 0].map((o, i) => ({ opacity: o, transform: `translate(${P[id].x}px,${P[id].y - i * 14}px)` })), 1700, delay);
+}
+function cannon(from, to) {
+  if (calm.matches || !P[from]) return;
+  const a = P[from], b = P[to], at = (x, y) => ({ opacity: 1, transform: `translate(${x}px,${y}px)` });
+  fxEl(`<circle r="9" fill="#161616" stroke="#ffb52e" stroke-width="3"/>`, [at(a.x, a.y), at((a.x + b.x) / 2, Math.min(a.y, b.y) - 90), at(b.x, b.y)], 600);
+}
+function mapEvents() {
+  const c = S.challenge, rv = c && c.reveal;
+  if (rv && rv.attackerWon !== undefined) lastDuel = { att: c.att, tile: c.tile, won: rv.attackerWon };
+  else if (!c && lastDuel) {
+    const { att, tile, won } = lastDuel; lastDuel = null;
+    const from = neighborsOf(tile).find(n => S.tiles[n].owner === att && !won) ?? S.tiles.find(t => t.owner === att && t.id !== tile)?.id;
+    cannon(from, tile); burst(tile, won ? S.players[att].color : "#9fe8ff", won, 600); say(tile, won ? "Osvojeno!" : "Odbijeno!", 650);
+  }
+  if (prevT) S.tiles.forEach(t => {
+    const o = prevT[t.id];
+    if (t.towers < o.towers) { burst(t.id, "#ff5a2a", true); say(t.id, t.towers ? "Kula pada!" : "Tvrđava pala!"); }
+    else if (o.owner === null && t.owner !== null) { burst(t.id, S.players[t.owner].color); say(t.id, "+" + t.value); }
+  });
+  prevT = S.tiles.map(t => ({ owner: t.owner, towers: t.towers }));
 }
 function renderMap() {
   if (mapKey !== S.map.seed + "_" + S.map.cols) buildMap();
-  const opts = new Set(wingsMode ? S.wingsOptions : S.options);
+  const opts = new Set(wingsMode ? S.wingsOptions : S.options), target = (S.challenge || S.cutscene || {}).tile;
   S.tiles.forEach(t => {
     const g = document.querySelector(`.tile[data-id="${t.id}"]`); if (!g) return;
-    const own = g.querySelector(".own"), o = t.owner !== null ? S.players[t.owner].color : null;
-    own.setAttribute("fill", o || "none"); own.setAttribute("fill-opacity", o ? .42 : 0); own.setAttribute("stroke", o || "none");
-    g.querySelector(".castleG").style.display = t.base ? "" : "none"; g.querySelector(".ruinG").style.display = t.ruin && !t.base ? "" : "none";
-    g.querySelector(".val").textContent = t.owner !== null ? t.value : "";
-    const tw = g.querySelector(".tw"); tw.style.display = t.base ? "" : "none";
-    tw.querySelectorAll("rect").forEach((r, k) => r.setAttribute("class", k < t.towers ? "" : "down"));
-    g.querySelector(".dec").style.display = t.owner !== null ? "none" : "";
+    const q = s => g.querySelector(s), o = t.owner !== null ? S.players[t.owner].color : null;
+    g.style.setProperty("--c", o || "transparent");
+    q(".own").style.display = q(".rim").style.display = q(".badge").style.display = o ? "" : "none";
+    q(".castleG").style.display = q(".hpb").style.display = t.base ? "" : "none";
+    q(".ruinG").style.display = t.ruin && !t.base ? "" : "none";
+    q(".flagG").style.display = o && !t.base && !t.ruin ? "" : "none";
+    q(".val").textContent = o ? t.value : ""; q(".dec").style.opacity = o ? .45 : 1;
+    q(".hpb").setAttribute("data-hp", t.towers);
+    g.querySelectorAll(".seg").forEach((s, k) => s.classList.toggle("down", k >= t.towers));
+    [0, 1, 2].forEach(k => q(".t" + k).classList.toggle("down", k >= t.towers));
     g.classList.toggle("can", opts.has(t.id)); g.classList.toggle("canw", opts.has(t.id) && wingsMode);
-    g.classList.toggle("sel", selected === t.id);
-    const ch = S.challenge; g.style.opacity = ch && ch.tile !== null && ch.tile !== undefined && ch.tile !== t.id ? .6 : 1;
+    g.classList.toggle("sel", selected === t.id || target === t.id);
+    g.style.opacity = S.challenge && target != null && target !== t.id ? .65 : 1;
   });
+  mapEvents();
 }
+const SVGNS = "http://www.w3.org/2000/svg";
+const mk = (tag, attrs = {}, parent) => { const e = document.createElementNS(SVGNS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
 function onTile(id) {
   const opts = wingsMode ? S.wingsOptions : S.options;
   if (S.turn !== S.you || S.challenge || !opts.includes(id)) { const t = S.tiles[id]; toast(`${coordOf(id)} (${t.name})${t.owner !== null ? ", " + S.players[t.owner].name + ", " + t.value : ", slobodno"}`); return; }
@@ -259,7 +308,7 @@ function renderDuel() {
     else {
       const t = S.tiles[c.tile];
       h += `<div class="duelHead">${chip(c.att)} <span class="vs">napada</span> ${chip(c.def)}</div><div class="small">${coordOf(c.tile)} (${esc(t.name)})</div>`;
-      if (c.base) h += `<div class="towers">Tvrđava <span class="pips">${[0, 1, 2].map(k => `<i class="${k < c.tower ? "on" : ""}"></i>`).join("")}</span> kula ${4 - c.tower}/3</div>`;
+      if (c.base) h += `<div class="towers"><span>Tvrđava</span>${hpBar(c.tower, true)}<span>${c.tower}/3</span></div>`;
     }
     h += `<div class="qtext">${esc(c.q.t)}</div>`;
     if (c.phase === "mc" || (c.phase === "reveal" && c.q.o)) {
@@ -301,7 +350,7 @@ function renderOver() {
   M.classList.remove("hidden");
   const rank = S.players.slice().sort((a, b) => b.score - a.score);
   const w = S.players[S.winner];
-  $("overSheet").innerHTML = `<div class="small" style="text-align:center">Pobjednik partije</div><div class="winner">${esc(w.name)}<br>je kralj ostrva!</div>`
+  $("overSheet").innerHTML = Array.from({ length: 28 }, (_, i) => `<i class="coin" style="left:${(i * 37) % 100}%;animation-delay:${(i % 9) * .35}s"></i>`).join("") + `<div class="small" style="text-align:center">Pobjednik partije</div><div class="winner">${esc(w.name)}<br>je kralj ostrva!</div>`
     + rank.map((p, i) => `<div class="rank" style="--c:${p.color}">${i + 1}. ${esc(p.name)}${p.alive ? "" : " (ispao)"}<span class="sc">${p.score}</span></div>`).join("")
     + (S.isHost ? `<button class="btn primary" id="btnAgain">Nova partija (isti brod)</button>` : `<div class="small" style="text-align:center;margin-top:10px">Čekamo da domaćin pokrene novu partiju...</div>`)
     + `<button class="btn ghost" id="btnExit">Izlaz</button>`;
@@ -326,14 +375,14 @@ function renderCut() {
   const key = [c.type, c.file, c.att, c.def, c.tile, c.winner].join("|");
   if (key === cutKey) return;
   cutKey = key;
+  $("cut").style.setProperty("--c", (S.players[c.type === "win" ? c.winner : c.att] || {}).color || "#e3a921");
   const art = $("cutArt"), gen = !c.file;
   $("cutImg").style.display = gen ? "none" : ""; art.style.display = gen ? "" : "none";
   if (gen) {
     const P = S.players, col = i => (P[i] ? P[i].color : "#e3a921");
-    $("cutBg").style.filter = "none";
-    $("cutBg").style.backgroundImage = c.type === "win" ? `radial-gradient(circle at 50% 40%, ${col(c.winner)}, #0b2a3f 75%)` : `linear-gradient(115deg, ${col(c.att)} 0 49%, #fff 49% 51%, ${col(c.def)} 51% 100%)`;
+    art.style.background = c.type === "win" ? `radial-gradient(circle at 50% 40%, ${col(c.winner)}, #0b2a3f 75%)` : `linear-gradient(115deg, ${col(c.att)} 0 49%, #fff 49% 51%, ${col(c.def)} 51% 100%)`;
     art.innerHTML = c.type === "win" ? '<div class="crown">&#9819;</div><div class="big">POBJEDA!</div>' : `<div class="big">${esc(P[c.att].name)}</div><div class="swords">&#9876;</div><div class="big">${esc(P[c.def].name)}</div>`;
-  } else { $("cutBg").style.filter = ""; $("cutImg").src = c.file; $("cutBg").style.backgroundImage = `url("${c.file}")`; }
+  } else $("cutImg").src = c.file;
   const chip = i => `<span class="chip" style="--c:${S.players[i].color}">${esc(S.players[i].name)}</span>`;
   $("cutCap").innerHTML = c.type === "win"
     ? `${chip(c.winner)} <span class="cutTxt">je kralj ostrva!</span>`
