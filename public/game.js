@@ -1,0 +1,73 @@
+const socket=io();
+const $=id=>document.getElementById(id);
+let state=null, me=null, timerInterval=null, soundOn=false, audio=null;
+const colors=["#e65b4f","#3f83c5","#d7a33c"];
+$("createForm").addEventListener("submit",e=>{e.preventDefault();socket.emit("create",{name:$("createName").value,count:$("playerCount").value,seconds:$("seconds").value,rounds:$("rounds").value});});
+$("joinForm").addEventListener("submit",e=>{e.preventDefault();socket.emit("join",{name:$("joinName").value,code:$("roomCode").value});});
+$("answerForm").addEventListener("submit",e=>{e.preventDefault();socket.emit("answer",$("answerInput").value);$("answerInput").disabled=true;$("answerForm").querySelector("button").disabled=true;$("answeredText").textContent="Odgovor je poslan. Čekamo ostale kapetane...";});
+$("soundBtn").onclick=()=>{soundOn=!soundOn;$("soundBtn").textContent=`♪ Zvuk: ${soundOn?"uključen":"isključen"}`;if(soundOn){audio=audio||new(window.AudioContext||window.webkitAudioContext)();tone(180,.12);}};
+function tone(freq,dur){if(!soundOn||!audio)return;const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=freq;o.connect(g);g.connect(audio.destination);g.gain.setValueAtTime(.04,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+dur);o.start();o.stop(audio.currentTime+dur);}
+socket.on("connect",()=>{me=socket.id;});
+socket.on("notice",msg=>alert(msg));
+socket.on("state",s=>{state=s;if(!me)me=socket.id;render();});
+function render(){
+ $("lobbyScreen").classList.toggle("hidden",!!state);
+ $("gameScreen").classList.toggle("hidden",!state);
+ if(!state)return;
+ $("roomLabel").textContent=state.code;$("phaseLabel").textContent=phaseName(state.phase);
+ $("status").textContent=state.message||"";
+ $("players").innerHTML=state.players.map(p=>`<div class="player"><span class="flag" style="background:${p.color}"></span><div class="player-info"><b>${esc(p.name)} ${p.id===me?"(ti)":""}</b><small>${p.alive?"U igri":"Ispao"} · ${p.connected?"Povezan":"Prekinuta veza"}</small></div><span class="score">${p.score}</span></div>`).join("");
+ renderMap();renderActions();renderChallenge();
+}
+function phaseName(p){return ({lobby:"Čekanje posade",bases:"Postavljanje zamkova",expansion:"Početna ekspanzija",playing:"Bitka za ostrvo",ended:"Partija završena"})[p]||p;}
+function renderMap(){
+ const map=$("map");map.innerHTML="";
+ for(let r=0;r<8;r++)for(let c=0;c<5;c++){
+  const inner=r>=1&&r<=6&&c>=1&&c<=3;
+  if(!inner){const sea=document.createElement("div");sea.className="sea-cell";sea.textContent=["〰","≈","✦"][((r*5+c)%3)];map.append(sea);continue;}
+  const id=(r-1)*3+(c-1),t=state.tiles[id],owner=state.players.find(p=>p.id===t.owner);
+  const b=document.createElement("button");b.className=`tile ${t.owner===null?"neutral":""} ${t.base?"base":""}`;
+  const terrain=["🌴","⛵","🪨","🌿","🏝️","⚓"][(id*7)%6];
+  b.innerHTML=`<span class="terrain">${t.base?"🏰":terrain}</span><span class="tile-name">${t.owner===null?"Slobodna":esc(owner?.name||"Teritorija")}</span><span class="tile-points">${t.points} bod.</span>${t.base?`<span class="tower">${"◆".repeat(t.towers)}${"◇".repeat(3-t.towers)}</span>`:""}${owner?`<i class="owner-dot" style="background:${owner.color}"></i>`:""}`;
+  b.title=`Polje ${id+1} · ${t.owner===null?"Neutralno":owner?.name} · ${t.points} bodova`;
+  b.onclick=()=>selectTile(id);map.append(b);
+ }
+}
+function renderActions(){
+ const a=$("actionPanel");a.innerHTML="";
+ if(state.phase==="lobby"){
+  const p=document.createElement("p");p.textContent=`Kod sobe: ${state.code}. Igrači: ${state.players.length}/${state.settings.count}. Kreator može pokrenuti partiju kada se svi pridruže.`;a.append(p);
+  if(state.players[0]?.id===me){const b=button("Pokreni partiju","primary",()=>socket.emit("start"));a.append(b);}
+ }else if(state.phase==="bases"){
+  const p=document.createElement("p");p.textContent="Klikni na bilo koje slobodno polje ostrva i postavi svoj zamak. Svaki zamak počinje s tri kule.";a.append(p);
+ }else if(state.phase==="expansion"){
+  const p= document.createElement("p");const current=state.players[state.current];p.textContent=`${current?.name||"Kapetan"} bira besplatnu susjednu teritoriju.`;a.append(p);
+ }else if(state.phase==="playing"){
+  const current=state.players.find(p=>p.id===state.players[state.current]);
+  const p=document.createElement("p");p.textContent=`Na potezu: ${current?.name||"—"}. Izaberi neutralno susjedno polje za osvajanje ili protivničko za napad.`;a.append(p);
+ }else if(state.phase==="ended"){
+  const win=state.players.find(p=>p.id===state.winner);const p=document.createElement("p");p.textContent=`🏆 Pobjednik: ${win?.name||"Nema pobjednika"}. Konačni poredak prikazan je u posadama.`;a.append(p);
+ }
+}
+function button(label,cls,fn){const b=document.createElement("button");b.className=cls;b.textContent=label;b.onclick=fn;return b;}
+function selectTile(id){
+ if(!state)return;
+ if(state.phase==="bases")socket.emit("placeBase",id);
+ else if(state.phase==="expansion")socket.emit("expand",id);
+ else if(state.phase==="playing"&&!state.challenge){
+  const t=state.tiles[id],mePlayer=state.players.find(p=>p.id===me),current=state.players[state.current];
+  if(current?.id!==me)return alert("Sačekaj svoj red.");
+  if(t.owner===null)socket.emit("claim",id);
+  else if(t.owner!==me)socket.emit("attack",id);
+ }
+}
+function renderChallenge(){
+ const ch=state.challenge,modal=$("questionModal");
+ modal.classList.toggle("hidden",!ch);
+ if(!ch){clearInterval(timerInterval);$("answerInput").disabled=false;$("answerForm").querySelector("button").disabled=false;return;}
+ $("questionText").textContent=ch.question.q;$("questionHint").textContent=ch.type==="attack"?"Napadač i branilac odgovaraju. Bliži odgovor pobjeđuje.":"Svi kapetani odgovaraju. Najbliži odgovor osvaja teritoriju.";
+ const answered=ch.answered.includes(me);$("answerInput").disabled=answered;$("answerForm").querySelector("button").disabled=answered;
+ $("answeredText").textContent=answered?"Odgovor je poslan.": "Odgovori prije isteka vremena.";
+ clearInterval(timerInterval);const tick=()=>{const left=Math.max(0,Math.ceil((ch.deadline-Date.now())/1000));$("timer").textContent=left;if(left<=5)tone(440,.04);};tick();timerInterval=setInterval(tick,250);
+}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
