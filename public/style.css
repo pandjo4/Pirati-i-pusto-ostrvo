@@ -3,13 +3,14 @@
   --navy:#0b2a3f; --sea:#0f4c6b; --good:#2fa36b; --bad:#d9483b;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;min-height:100%;background:radial-gradient(1200px 700px at 50% -10%,#14587a,#0b2a3f 60%,#071a29);color:var(--ink);font-family:"Nunito",system-ui,sans-serif;font-weight:600}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+html,body{margin:0;min-height:100%;touch-action:manipulation;overflow-x:hidden;background:radial-gradient(1200px 700px at 50% -10%,#14587a,#0b2a3f 60%,#071a29);color:var(--ink);font-family:"Nunito",system-ui,sans-serif;font-weight:600}
 body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 .hidden{display:none!important}
 h1,h2,h3{font-family:"Pirata One","Georgia",serif;font-weight:400;margin:0}
 .screen{max-width:1100px;margin:0 auto;padding:14px}
 .hero{text-align:center;color:#fff;padding:24px 0 10px}
-.hero .skull{font-size:64px;filter:drop-shadow(0 6px 10px #0008);animation:bob 3s ease-in-out infinite}
+.orn{width:120px;height:4px;margin:0 auto 14px;border-radius:4px;background:linear-gradient(90deg,transparent,var(--gold),transparent)}
 .hero h1{font-size:clamp(40px,10vw,68px);line-height:1;color:var(--gold);text-shadow:0 3px 0 #5a2d00,0 8px 18px #0009}
 .hero .sub{opacity:.85;margin:10px 0 0}
 .card,.sheet{background:linear-gradient(180deg,var(--parch),var(--parch2));border:4px solid var(--brown);border-radius:18px;box-shadow:0 10px 30px #0008, inset 0 0 40px #a1702a55;padding:18px;max-width:460px;margin:12px auto}
@@ -17,22 +18,22 @@ label,.small{font-size:13px;opacity:.75;font-weight:800;display:block;margin-bot
 input,select{width:100%;font:inherit;font-weight:800;padding:12px 14px;border-radius:12px;border:3px solid var(--brown);background:#fff8e3;color:var(--ink);margin-bottom:10px}
 #code{text-transform:uppercase;letter-spacing:6px;text-align:center;margin:0}
 .row{display:flex;gap:8px}
-.btn{width:100%;font:inherit;font-weight:800;font-size:16px;padding:13px 16px;border-radius:14px;border:3px solid var(--brown);background:#fff1c8;color:var(--ink);cursor:pointer;margin-top:8px;box-shadow:0 4px 0 var(--brown);transition:transform .08s}
+.btn{width:100%;min-height:48px;font:inherit;font-weight:800;font-size:16px;padding:13px 16px;border-radius:14px;border:3px solid var(--brown);background:#fff1c8;color:var(--ink);cursor:pointer;margin-top:8px;box-shadow:0 4px 0 var(--brown);transition:transform .08s}
 .btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--brown)}
 .btn.primary{background:linear-gradient(#ffcf4d,#e3a921)}
 .btn.ghost{background:transparent;box-shadow:none;border-style:dashed}
 .btn.danger{background:#f7b3aa}
 .btn:disabled{opacity:.5;cursor:not-allowed}
 .or{text-align:center;margin:14px 0 8px;font-size:13px;opacity:.7}
-.bigcode{font-family:"Pirata One",serif;font-size:72px;letter-spacing:10px;text-align:center;color:var(--brown);line-height:1}
+.bigcode{font-family:"Pirata One",serif;font-size:clamp(48px,18vw,72px);letter-spacing:10px;padding-left:10px;text-align:center;color:var(--brown);line-height:1}
 .lobbyPlayers{display:flex;flex-direction:column;gap:8px;margin:8px 0 12px}
 .lp{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:#fff8e3;border:3px solid var(--c);font-weight:800}
 .lp .dot{width:14px;height:14px;border-radius:50%;background:var(--c)}
-.lp .crown{margin-left:auto}
+.lp .crown{margin-left:auto;font-size:12px;font-weight:800;padding:2px 9px;border-radius:999px;background:var(--brown);color:#fff}
 .topbar{display:flex;gap:8px;align-items:center;margin-bottom:8px}
 .tag{background:#0007;color:#fff;border-radius:999px;padding:6px 12px;font-size:13px;font-weight:800;white-space:nowrap}
 .tag.grow{flex:1;text-align:center;overflow:hidden;text-overflow:ellipsis}
-.icon{width:38px;height:38px;border-radius:50%;border:2px solid #fff4;background:#0007;color:#fff;font-size:18px;cursor:pointer}
+.icon{height:38px;padding:0 13px;border-radius:999px;border:2px solid #fff4;background:#0007;color:#fff;font:inherit;font-size:13px;font-weight:800;cursor:pointer;white-space:nowrap}
 .banner{background:#0009;color:#fff;border-left:5px solid var(--gold);border-radius:10px;padding:9px 12px;font-size:14px;margin-bottom:10px;min-height:42px}
 .layout{display:grid;grid-template-columns:1fr;gap:12px}
 @media(min-width:900px){.layout{grid-template-columns:minmax(0,1fr) 340px;align-items:start}.mapWrap{max-height:80vh}}
@@ -42,11 +43,13 @@ input,select{width:100%;font:inherit;font-weight:800;padding:12px 14px;border-ra
 .pc.dead{filter:grayscale(1);opacity:.55}
 .pc .n{font-weight:800;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pc .s{font-family:"Pirata One",serif;font-size:26px;line-height:1.05}
-.pc .m{font-size:12px;opacity:.8;display:flex;gap:6px}
+.pc .m{font-size:12px;opacity:.85;display:flex;gap:6px;flex-wrap:wrap}
+.pc .off{color:#a02a20;font-weight:800}
+.pc .topTag{font-weight:800;color:var(--brown)}
 .pc.me .n::after{content:" (ti)";opacity:.6}
-.float{position:absolute;left:50%;top:-6px;font-size:34px;pointer-events:none;animation:floatUp 1.8s ease-out forwards;z-index:30}
+.float{position:absolute;left:50%;top:-6px;font-size:15px;font-weight:800;white-space:nowrap;padding:5px 12px;border-radius:999px;background:var(--c,#333);color:#fff;border:2px solid #fff;pointer-events:none;animation:floatUp 1.8s ease-out forwards;z-index:30}
 .mapWrap{border-radius:18px;overflow:hidden;border:4px solid #3b2410;box-shadow:0 10px 30px #000a;background:#0f4c6b}
-#map{display:block;width:100%;height:auto;max-height:78vh;touch-action:manipulation}
+#map{display:block;width:100%;height:auto;max-height:78vh;max-height:78dvh;touch-action:manipulation}
 .tile{cursor:default}
 .tile .ter{stroke:#5b3b17;stroke-width:1.6;stroke-linejoin:round}
 .tile .own{stroke-width:4;stroke-linejoin:round;pointer-events:none}
@@ -58,8 +61,11 @@ input,select{width:100%;font:inherit;font-weight:800;padding:12px 14px;border-ra
 .tile text{pointer-events:none;font-family:"Nunito",sans-serif;font-weight:800;text-anchor:middle}
 .tile .val{font-family:"Pirata One",serif;font-size:27px;fill:#fff;stroke:#2a1a0a;stroke-width:5;paint-order:stroke;stroke-linejoin:round}
 .tile .crd{font-size:11px;fill:#2a1a0a;opacity:.7}
-.tile .ico{font-size:30px}
-.tile .dec{font-size:17px;opacity:.85}
+.tile .castle{fill:#2a1a0a;stroke:#fff;stroke-width:1.6;stroke-linejoin:round}
+.tile .door{fill:#f6e7c1}
+.tile .ruin{fill:#5a4a3a;stroke:#fff;stroke-width:1.6;stroke-linejoin:round}
+.tile .crack{fill:none;stroke:#fff;stroke-width:1.4}
+.tile .dec{opacity:.9;pointer-events:none}
 .tile .tw rect{fill:#2a1a0a;stroke:#fff;stroke-width:1.4}
 .tile .tw rect.down{fill:#0000;stroke:#fff6;stroke-dasharray:2 2}
 .bob{animation:bob 4s ease-in-out infinite}
@@ -71,21 +77,24 @@ input,select{width:100%;font:inherit;font-weight:800;padding:12px 14px;border-ra
 .tbar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#2fa36b,#e3a921,#d9483b);background-size:300% 100%;transition:width .12s linear}
 .sel-card{background:#fff8e3;border:3px dashed var(--brown);border-radius:12px;padding:10px;margin:8px 0}
 .emotes{display:flex;gap:6px;justify-content:center;margin:10px 0;flex-wrap:wrap}
-.emotes button{font-size:22px;width:46px;height:46px;border-radius:50%;border:2px solid #fff4;background:#0006;cursor:pointer}
+.emotes button{font-size:14px;font-weight:800;color:#fff;padding:0 14px;height:42px;border-radius:999px;border:2px solid #fff4;background:#0006;cursor:pointer}
 .logbox{background:#0008;color:#fff;border-radius:14px;padding:10px 12px;max-height:240px;overflow:auto;font-size:13px}
 .logbox .small{color:#fff}
 #log div{padding:3px 0;border-bottom:1px solid #fff2}
 #log div:last-child{color:var(--gold)}
 .modal{position:fixed;inset:0;background:#000a;display:flex;align-items:flex-end;justify-content:center;z-index:50;padding:0;backdrop-filter:blur(3px)}
 @media(min-width:700px){.modal{align-items:center;padding:20px}}
-.sheet{width:100%;max-width:560px;margin:0;max-height:96vh;overflow:auto;border-radius:22px 22px 0 0}
+.sheet{width:100%;max-width:560px;margin:0;max-height:94vh;max-height:94dvh;overflow:auto;border-radius:22px 22px 0 0;padding-bottom:calc(18px + env(safe-area-inset-bottom));overscroll-behavior:contain}
 @media(min-width:700px){.sheet{border-radius:22px}}
 .rulesSheet{font-size:14px;line-height:1.45}
 .rulesSheet ol{padding-left:20px}.rulesSheet li{margin-bottom:8px}.rulesSheet ul{padding-left:18px}
 .duelHead{display:flex;align-items:center;gap:8px;font-weight:800;margin-bottom:6px;flex-wrap:wrap}
 .chip{padding:3px 10px;border-radius:999px;color:#fff;font-size:13px;background:var(--c);text-shadow:0 1px 2px #0008}
 .vs{opacity:.7}
-.towers{font-size:13px;margin-bottom:6px}
+.towers{font-size:13px;margin-bottom:6px;display:flex;align-items:center;gap:8px;font-weight:800}
+.pips{display:inline-flex;gap:4px}
+.pips i{width:14px;height:18px;border-radius:3px;border:2px solid var(--ink);background:transparent}
+.pips i.on{background:var(--ink)}
 .qtext{font-family:"Pirata One",serif;font-size:26px;line-height:1.2;margin:6px 0 10px}
 .opts{display:grid;grid-template-columns:1fr;gap:8px}
 @media(min-width:520px){.opts{grid-template-columns:1fr 1fr}}
@@ -105,10 +114,61 @@ input,select{width:100%;font:inherit;font-weight:800;padding:12px 14px;border-ra
 .rank{display:flex;align-items:center;gap:10px;padding:10px;border-radius:12px;background:#fff8e3;border-left:10px solid var(--c);margin:6px 0;font-weight:800}
 .rank .sc{margin-left:auto;font-family:"Pirata One",serif;font-size:26px}
 .winner{text-align:center;font-family:"Pirata One",serif;font-size:42px;color:var(--brown);line-height:1.1}
-.confetti{font-size:54px;text-align:center;animation:bob 1.6s ease-in-out infinite}
+.cut{position:fixed;inset:0;z-index:90;background:#000;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.cutBg{position:absolute;inset:-30px;background-size:cover;background-position:center;filter:blur(26px) brightness(.55)}
+.cut img{position:relative;display:block;width:100%;height:auto;max-height:100%;object-fit:contain;box-shadow:0 0 60px #000}
+.cutCap{position:absolute;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom));display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap;padding:0 12px;color:#fff;font-weight:800;font-size:clamp(15px,4.2vw,24px);text-shadow:0 2px 8px #000}
+.cutCap .chip{font-size:inherit;padding:4px 14px;border:2px solid #fff}
+.cut.show{animation:cutIn .18s ease-out}
+.cut.show img{animation:cutZoom 4.2s ease-out forwards}
+.cut.win .cutCap{font-size:clamp(18px,5vw,32px)}
+@keyframes cutIn{from{opacity:0}to{opacity:1}}
+@keyframes cutZoom{from{transform:scale(1)}to{transform:scale(1.06)}}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#000d;color:#fff;padding:10px 18px;border-radius:999px;z-index:99;font-weight:800;max-width:90vw;text-align:center}
 @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
 @keyframes drift{from{transform:translateX(0)}to{transform:translateX(-60px)}}
 @keyframes dash{to{stroke-dashoffset:-30}}
 @keyframes pulseCard{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
 @keyframes floatUp{0%{opacity:0;transform:translate(-50%,10px) scale(.6)}20%{opacity:1}100%{opacity:0;transform:translate(-50%,-70px) scale(1.4)}}
+
+/* ---------- mobitel ---------- */
+@media(max-width:899px){
+  :root{--abh:0px}
+  body{padding-bottom:calc(var(--abh) + 24px + env(safe-area-inset-bottom))}
+  .screen{padding:10px}
+  /* traka akcije je uvijek vidljiva pri dnu ekrana */
+  .sideCol .action{position:fixed;left:0;right:0;bottom:0;z-index:40;border-radius:18px 18px 0 0;border-width:3px 0 0;padding:10px 14px calc(10px + env(safe-area-inset-bottom));max-height:46vh;max-height:46dvh;overflow:auto;box-shadow:0 -8px 24px #000a}
+  .action h3{font-size:22px;margin-bottom:2px}
+  .action p{font-size:13px;margin:2px 0 4px}
+  .action .tbar{margin:5px 0}
+  .action .btn{margin-top:6px;padding:11px 14px}
+  .sel-card{margin:6px 0;padding:8px;font-size:14px}
+  .banner{font-size:13px;min-height:0;padding:7px 10px;margin-bottom:8px}
+  .players{gap:6px}
+  .pc{padding:6px 7px;border-width:2px}
+  .pc .s{font-size:22px}
+  .pc .n{font-size:12px}
+  .pc .m{font-size:11px;gap:4px}
+  .tag{font-size:12px;padding:5px 10px}
+  .icon{height:34px;padding:0 10px;font-size:12px}
+  .emotes button{width:auto;height:40px;border-radius:999px;padding:0 12px;font:inherit;font-size:13px;font-weight:800;color:#fff}
+  .logbox{max-height:180px}
+  .qtext{font-size:23px}
+  .opt{font-size:15px;min-height:52px}
+  .modal{align-items:flex-end}
+}
+@media(max-width:380px){
+  .card,.sheet{padding:14px}
+  .hero h1{font-size:38px}
+  .tile .val{font-size:25px}
+}
+@media(max-height:480px) and (orientation:landscape){
+  .sideCol .action{max-height:60dvh}
+  .sheet{max-height:98dvh}
+  .cutCap{bottom:6px;font-size:14px}
+}
+
+.cutArt{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#fff;text-align:center;font-family:"Pirata One",serif;text-shadow:0 4px 18px #000}
+.cutArt .big{font-size:clamp(40px,12vw,96px);line-height:1}
+.cutArt .swords,.cutArt .crown{font-size:clamp(60px,18vw,140px);line-height:1;animation:cutZoom 2.4s ease-out forwards}
+.cut{cursor:pointer}

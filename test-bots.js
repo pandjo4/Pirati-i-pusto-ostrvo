@@ -35,4 +35,4 @@ function report(st) {
 bots.push(mkBot(0));
 bots[0].s.on("connect", () => bots[0].s.emit("create", { name: "Bot0", seconds: 15, rounds: +process.env.ROUNDS || 4 }));
 bots[0].s.on("joined", () => { for (let i = 1; i < N; i++) { const b = mkBot(i); bots.push(b); b.s.on("connect", () => b.s.emit("join", { name: "Bot" + i, code })); } });
-setTimeout(() => { console.log("TIMEOUT – partija nije završena"); const st = bots[0].st; console.log(st && st.phase, st && st.message, errors); process.exit(2); }, 90000);
+setTimeout(() => { console.log("TIMEOUT: partija nije završena"); const st = bots[0].st; console.log(st && st.phase, st && st.message, errors); process.exit(2); }, 90000);

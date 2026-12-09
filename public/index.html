@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b2a3f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <title>Pirati i pusto ostrvo</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -16,35 +18,36 @@
   <!-- POČETNA -->
   <section id="screenHome" class="screen">
     <div class="hero">
-      <div class="skull">🏴‍☠️</div>
+      <div class="orn" aria-hidden="true"></div>
       <h1>Pirati i<br>pusto ostrvo</h1>
-      <p class="sub">Kviz-bitka za teritorije za 2–4 kapetana</p>
+      <p class="sub">Kviz-bitka za teritorije za 2 ili 3 kapetana</p>
     </div>
     <div class="card">
       <label for="name">Ime kapetana</label>
       <input id="name" maxlength="16" placeholder="npr. Crnobradi" autocomplete="off">
-      <button id="btnCreate" class="btn primary">⚓ Napravi novu sobu</button>
+      <button id="btnCreate" class="btn primary">Napravi novu sobu</button>
       <div class="or">ili uđi u postojeću</div>
       <div class="row">
         <input id="code" maxlength="4" placeholder="KOD" autocapitalize="characters" autocomplete="off">
         <button id="btnJoin" class="btn">Uđi</button>
       </div>
-      <button id="btnRules" class="btn ghost">📜 Pravila igre</button>
+      <button id="btnRules" class="btn ghost">Pravila igre</button>
     </div>
   </section>
 
   <!-- LOBI -->
   <section id="screenLobby" class="screen hidden">
     <div class="card">
-      <div class="small">Kod sobe — pošalji prijateljima</div>
+      <div class="small">Kod sobe, pošalji prijateljima</div>
       <div id="lobbyCode" class="bigcode">----</div>
-      <button id="btnCopy" class="btn ghost">🔗 Kopiraj link za pridruživanje</button>
+      <button id="btnCopy" class="btn ghost">Kopiraj link za pridruživanje</button>
       <h3>Posada</h3>
       <div id="lobbyPlayers" class="lobbyPlayers"></div>
       <div id="lobbySettings"></div>
-      <button id="btnStart" class="btn primary">🧭 Kreni na ostrvo</button>
+      <button id="btnStart" class="btn primary">Kreni na ostrvo</button>
       <div id="lobbyHint" class="small"></div>
-      <button id="btnRules2" class="btn ghost">📜 Pravila igre</button>
+      <button id="btnRules2" class="btn ghost">Pravila igre</button>
+      <button id="btnLeave" class="btn danger">Izađi iz sobe</button>
     </div>
   </section>
 
@@ -53,8 +56,8 @@
     <div class="topbar">
       <div id="roomTag" class="tag"></div>
       <div id="phaseTag" class="tag grow"></div>
-      <button id="btnSound" class="icon" title="Zvuk">🔊</button>
-      <button id="btnRules3" class="icon" title="Pravila">📜</button>
+      <button id="btnSound" class="icon" title="Zvuk">Zvuk: da</button>
+      <button id="btnRules3" class="icon" title="Pravila">Pravila</button>
     </div>
     <div id="banner" class="banner"></div>
     <div class="layout">
@@ -76,23 +79,26 @@
   <div id="over" class="modal hidden"><div class="sheet" id="overSheet"></div></div>
   <!-- PRAVILA -->
   <div id="rules" class="modal hidden"><div class="sheet rulesSheet">
-    <h2>📜 Pravila</h2>
+    <h2>Pravila</h2>
     <ol>
       <li><b>Tvrđave.</b> Svaki kapetan redom postavlja tvrđavu (3 kule) na jedno polje. Vrijedi <b>1000</b> bodova. Tvrđave ne smiju biti jedna uz drugu.</li>
-      <li><b>Širenje.</b> Bez pitanja! Kapetani redom (zmijski redoslijed 1-2-3-3-2-1…) uzimaju po jedno polje, svako vrijedi <b>200</b>. <b>Moraš uzeti polje uz svoju teritoriju</b> (npr. s A1 možeš uzeti A2 ili B1). Ako takvih nema, biraš bilo koje slobodno polje. Traje dok se sva polja ne zauzmu.</li>
+      <li><b>Širenje.</b> Bez pitanja! Kapetani redom (zmijski redoslijed 1-2-3-3-2-1...) uzimaju po jedno polje, svako vrijedi <b>200</b>. <b>Moraš uzeti polje uz svoju teritoriju</b> (npr. s A1 možeš uzeti A2 ili B1). Ako takvih nema, biraš bilo koje slobodno polje. Traje dok se sva polja ne zauzmu.</li>
       <li><b>Bitka.</b> Svaki kapetan u svakom krugu napada jednom. I napadač i branilac dobiju isto pitanje s 4 odgovora.
         <ul>
-          <li>Napadač tačan, branilac netačan → napadač osvaja polje.</li>
-          <li>Napadač netačan → odbrana uspješna. Ako je branilac tačan, dobija <b>+100</b>.</li>
-          <li>Oboje tačno → odlučuje <b>pitanje procjene</b> (brojčano): bliži pobjeđuje, a ako je isto — brži.</li>
+          <li>Napadač tačan, branilac netačan - napadač osvaja polje.</li>
+          <li>Napadač netačan - odbrana uspješna. Ako je branilac tačan, dobija <b>+100</b>.</li>
+          <li>Oboje tačno - odlučuje <b>pitanje procjene</b> (brojčano): bliži pobjeđuje, a ako je isto, brži.</li>
         </ul></li>
       <li><b>Osvajanje.</b> Napadač dobija <b>+400</b>, a branilac gubi trenutnu vrijednost polja. Osvojeno polje od tada vrijedi 400.</li>
-      <li><b>Krugovi.</b> Krug 1: samo susjedna polja, tvrđave su sigurne. Srednji krugovi: susjedna polja uključujući tvrđave. Jednom u igri možeš ispaliti <b>top dometa 🔱</b> i napasti udaljeno polje. <b>Zadnji krug:</b> napadaš bilo koje polje, a prvi napada onaj s najviše bodova.</li>
+      <li><b>Krugovi.</b> Krug 1: samo susjedna polja, tvrđave su sigurne. Srednji krugovi: susjedna polja uključujući tvrđave. Jednom u igri možeš ispaliti <b>top dometa</b> i napasti udaljeno polje. <b>Zadnji krug:</b> napadaš bilo koje polje, a prvi napada onaj s najviše bodova.</li>
       <li><b>Tvrđava.</b> Da je preuzmeš, moraš dobiti <b>3 uzastopna duela</b> (po jedan za svaku kulu). Ako izgubiš, srušene kule ostaju srušene. Kad padne zadnja kula, napadač preuzima <b>sve bodove i polja</b> poraženog, a on ispada. Napad na srušenu tvrđavu (ruševinu) vrijedi 1000.</li>
       <li><b>Pobjednik</b> je kapetan s najviše bodova. Ako je izjednačeno, odlučuje pitanje procjene.</li>
     </ol>
     <button class="btn primary" id="btnCloseRules">Razumijem!</button>
   </div></div>
+
+  <!-- CUTSCENA -->
+  <div id="cut" class="cut hidden"><div class="cutBg" id="cutBg"></div><img id="cutImg" alt=""><div id="cutArt" class="cutArt" style="display:none"></div><div class="cutCap" id="cutCap"></div></div>
 
   <div id="toast" class="toast hidden"></div>
 </div>

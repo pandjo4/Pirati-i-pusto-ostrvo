@@ -22,7 +22,7 @@ const MC = [
   ["Zadnji dio broda naziva se:", "Krma", "Pramac", "Sidro", "Paluba"],
   ["Navigacijski instrument za mjerenje ugla zvijezda iznad horizonta je:", "Sekstant", "Barometar", "Anemometar", "Termometar"],
   ["Boforova skala mjeri:", "Snagu vjetra", "Visinu valova", "Dubinu mora", "Temperaturu vode"],
-  ["Čija je ekspedicija prva oplovila Zemlju (1519–1522)?", "Magelanova", "Kolumbova", "Kukova", "Drejkova"],
+  ["Čija je ekspedicija prva oplovila Zemlju (1519-1522)?", "Magelanova", "Kolumbova", "Kukova", "Drejkova"],
   ["U čijoj službi je Kristofor Kolumbo otkrio Ameriku 1492?", "Španske krune", "Portugalske krune", "Engleske krune", "Francuske krune"],
   ["Iz koje države je bio moreplovac Vasco da Gama?", "Portugal", "Španija", "Italija", "Holandija"],
   ["Gdje se nalazi Bermudski trougao?", "Atlantski okean", "Tihi okean", "Indijski okean", "Sredozemno more"],
@@ -119,7 +119,7 @@ const MC = [
   ["Koje boje se dobija miješanjem plave i žute?", "Zelena", "Narandžasta", "Ljubičasta", "Smeđa"]
 ];
 
-// Brojčana pitanja (procjena) — tačan odgovor je cijeli broj. Pobjeđuje onaj ko je najbliži.
+// Brojčana pitanja (procjena), tačan odgovor je cijeli broj. Pobjeđuje onaj ko je najbliži.
 // Format: [pitanje, tačan odgovor, kratko objašnjenje]
 const GUESS = [
   ["Koje godine je počela Francuska revolucija?", 1789, "Francuska revolucija počela je 1789."],

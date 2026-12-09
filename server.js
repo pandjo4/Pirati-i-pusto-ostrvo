@@ -2,6 +2,7 @@
 const express = require("express");
 const http = require("http");
 const path = require("path");
+const fs = require("fs");
 const { Server } = require("socket.io");
 const { MC, GUESS } = require("./questions");
 
@@ -15,10 +16,9 @@ app.get("/health", (_, res) => res.json({ ok: true, rooms: rooms.size }));
 const COLORS = [
   { name: "Crveni", hex: "#e0463a" },
   { name: "Plavi", hex: "#2f7fd0" },
-  { name: "Zlatni", hex: "#e3a921" },
   { name: "Zeleni", hex: "#2fa36b" }
 ];
-// [naziv, vrsta terena] – 20 teritorija (mapa 4x5 koristi svih 20, mapa 3x6 prvih 18)
+// [naziv, vrsta terena], 18 teritorija koristi mapa 3x6
 const TILE_INFO = [
   ["Gusarska luka", "sand"], ["Lubanjin rt", "rock"], ["Palmina uvala", "jungle"], ["Zlatni pijesak", "sand"],
   ["Papagajeva šuma", "jungle"], ["Rum pećina", "rock"], ["Brodolomna obala", "sand"], ["Močvara sirena", "swamp"],
@@ -29,8 +29,18 @@ const TILE_INFO = [
 const PICK_MS = 45000;      // vrijeme za biranje polja
 const FAST = !!process.env.FAST;
 const REVEAL_MS = FAST ? 30 : 4200;     // pauza za prikaz rezultata duela
+const ATTACK_CUT_MS = FAST ? 30 : 2400;  // cutscena napada
+const WIN_CUT_MS = FAST ? 30 : 4000;     // cutscena pobjede
+const CUT_DIR = path.join(__dirname, "public", "cutscenes");
+// vraća putanju slike ako postoji (npr. "crveni-plavi"), inače null pa se cutscena preskače
+function cutFile(name) {
+  const f = name + ".jpeg";
+  return fs.existsSync(path.join(CUT_DIR, f)) ? "cutscenes/" + f : null;
+}
+const slug = p => p.colorName.toLowerCase();
 const BASE_VALUE = 1000, EXPAND_VALUE = 200, CAPTURE_VALUE = 400, DEFENSE_BONUS = 100;
 const rooms = new Map();
+const EMOTES = ["Ha ha!", "Grrr!", "Bravo!", "Jao!", "Čuvaj se!", "Dobra igra"];
 
 // ======================= POMOĆNE FUNKCIJE =======================
 const rnd = n => Math.floor(Math.random() * n);
@@ -55,7 +65,7 @@ function createRoom(socket, data) {
   const room = {
     code, host: null, phase: "lobby", settings: { seconds: [15, 20, 30].includes(+data.seconds) ? +data.seconds : 20, rounds: +data.rounds === 6 ? 6 : 4 },
     players: [], tiles: [], adj: [], map: null, order: [], step: 0, turn: -1, round: 0, queue: [], qpos: 0,
-    challenge: null, attack: null, pickDeadline: 0, message: "Čekamo posadu...", log: [], winner: null, timer: null,
+    challenge: null, attack: null, cutscene: null, pickDeadline: 0, message: "Čekamo posadu...", log: [], winner: null, timer: null,
     bags: { mc: [], guess: [] }, updated: Date.now()
   };
   rooms.set(code, room);
@@ -83,10 +93,21 @@ function playerOf(socket) {
   return { room, p };
 }
 
+// izbacuje igrača iz lobbyja, prebacuje domaćina i briše praznu sobu
+function removeFromLobby(room, p) {
+  room.players = room.players.filter(x => x !== p);
+  room.players.forEach((x, i) => { x.idx = i; x.color = COLORS[i].hex; x.colorName = COLORS[i].name; });
+  if (!room.players.length) { clearTimeout(room.timer); rooms.delete(room.code); return; }
+  if (room.host === p.token) room.host = room.players[0].token;
+  log(room, `${p.name} je napustio brod.`);
+  room.players.forEach(x => x.connected && io.to(x.sid).emit("joined", { code: room.code, token: x.token, idx: x.idx }));
+  broadcast(room);
+}
+
 // ======================= MAPA =======================
 function buildMap(room) {
   const n = room.players.length;
-  const spec = n === 4 ? { cols: 4, rows: 5 } : { cols: 3, rows: 6 };
+  const spec = { cols: 3, rows: 6 };   // 18 polja za 2 ili 3 igraca
   room.map = { ...spec, seed: 1 + rnd(1e9) };
   const total = spec.cols * spec.rows;
   room.tiles = Array.from({ length: total }, (_, id) => ({
@@ -109,7 +130,7 @@ function startGame(room) {
   room.players.forEach(p => { p.score = 0; p.alive = true; p.wings = true; });
   buildMap(room);
   room.order = shuffle(room.players.map(p => p.idx));
-  room.phase = "base"; room.step = 0; room.round = 0; room.winner = null; room.challenge = null; room.attack = null;
+  room.phase = "base"; room.step = 0; room.round = 0; room.winner = null; room.challenge = null; room.attack = null; room.cutscene = null;
   log(room, "Brodovi su stigli do ostrva! Svaki kapetan postavlja svoju tvrđavu (1000 bodova).");
   beginPick(room, room.order[0]);
 }
@@ -126,7 +147,7 @@ function autoPick(room) {
   const idx = room.turn, opts = optionsFor(room, idx);
   if (!opts.length) return advanceAfterPick(room);
   const pick = opts[rnd(opts.length)];
-  log(room, `${room.players[idx].name} nije stigao birati — izabrano je automatski.`);
+  log(room, `${room.players[idx].name} nije stigao birati, izabrano je automatski.`);
   applyPick(room, idx, pick, false);
 }
 
@@ -139,7 +160,7 @@ function optionsFor(room, idx) {
   }
   if (room.phase === "expand") {
     const adjacent = free.filter(t => touchesOwn(room, t.id, idx));
-    return (adjacent.length ? adjacent : free).map(t => t.id);   // ako nema susjednih → bilo koje slobodno
+    return (adjacent.length ? adjacent : free).map(t => t.id);   // ako nema susjednih - bilo koje slobodno
   }
   if (room.phase === "attack") return attackOptions(room, idx, false);
   return [];
@@ -160,7 +181,7 @@ function applyPick(room, idx, tileId, wings) {
   const p = room.players[idx], t = room.tiles[tileId];
   if (room.phase === "base") {
     t.owner = idx; t.base = true; t.towers = 3; t.value = BASE_VALUE; p.score += BASE_VALUE;
-    log(room, `${p.name} postavlja tvrđavu na polje ${coord(room, tileId)} – ${t.name}.`);
+    log(room, `${p.name} postavlja tvrđavu na polje ${coord(room, tileId)} (${t.name}).`);
     room.step++;
     if (room.step < room.order.length) return beginPick(room, room.order[room.step]);
     room.phase = "expand"; room.step = 0;
@@ -169,7 +190,7 @@ function applyPick(room, idx, tileId, wings) {
   }
   if (room.phase === "expand") {
     t.owner = idx; t.value = EXPAND_VALUE; p.score += EXPAND_VALUE;
-    log(room, `${p.name} uzima ${coord(room, tileId)} – ${t.name} (+200).`);
+    log(room, `${p.name} uzima ${coord(room, tileId)} (${t.name}) (+200).`);
     room.step++;
     if (room.tiles.some(x => x.owner === null)) return beginPick(room, expandPlayer(room));
     return startBattle(room);
@@ -206,7 +227,7 @@ function nextRound(room) {
   }
   room.qpos = 0;
   const txt = room.round === 1 ? "samo susjedne teritorije, tvrđave su sigurne"
-    : lastRound(room) ? "ZADNJI KRUG – napadaš bilo koju teritoriju!"
+    : lastRound(room) ? "ZADNJI KRUG: napadaš bilo koju teritoriju!"
     : "susjedne teritorije i tvrđave";
   log(room, `Krug ${room.round}/${room.settings.rounds}: ${txt}${txt.endsWith("!") ? "" : "."}`);
   nextAttacker(room);
@@ -224,8 +245,12 @@ function startAttack(room, att, tileId) {
   const t = room.tiles[tileId];
   room.attack = { att, def: t.owner, tile: tileId, towersTotal: t.base ? 3 : 1 };
   const A = room.players[att], D = room.players[t.owner];
-  log(room, `${A.name} napada ${coord(room, tileId)} – ${t.name} (${D.name})${t.base ? " – TVRĐAVA!" : ""}`);
-  askMC(room);
+  log(room, `${A.name} napada ${coord(room, tileId)} (${t.name}), branilac ${D.name}${t.base ? ". TVRĐAVA!" : "."}`);
+  const file = cutFile(slug(A) + "-" + slug(D));   // null = klijent crta generisanu cutscenu
+  room.turn = -1; room.challenge = null;
+  room.cutscene = { type: "attack", file, att: att, def: t.owner, tile: tileId };
+  broadcast(room);
+  setTimer(room, ATTACK_CUT_MS, () => { room.cutscene = null; askMC(room); });
 }
 function draw(room, kind) {
   const bag = room.bags[kind], src = kind === "mc" ? MC : GUESS;
@@ -280,12 +305,12 @@ function resolveMC(room) {
   const aOK = ok(c.att), dOK = ok(c.def);
   const revealBase = { correct: c.correct, answers: Object.fromEntries(Object.entries(c.answers).map(([i, x]) => [i, x.v])) };
   if (aOK && dOK) {
-    c.phase = "reveal"; c.reveal = { ...revealBase, text: "Oboje tačno! Odlučuje pitanje procjene…" };
+    c.phase = "reveal"; c.reveal = { ...revealBase, text: "Oboje tačno! Odlučuje pitanje procjene..." };
     broadcast(room);
     return setTimer(room, FAST ? 30 : 2600, () => askGuess(room, [c.att, c.def], "duel"));
   }
   const attackerWon = aOK && !dOK, bonus = dOK && !aOK;
-  const text = attackerWon ? "Napadač pogađa, branilac promašuje!" : dOK ? "Branilac pogađa i brani teritoriju! (+100)" : "Napadač je promašio — odbrana uspješna.";
+  const text = attackerWon ? "Napadač pogađa, branilac promašuje!" : dOK ? "Branilac pogađa i brani teritoriju! (+100)" : "Napadač je promašio, odbrana uspješna.";
   finishDuel(room, c, attackerWon, bonus, { ...revealBase, text });
 }
 function closest(room, c) {
@@ -328,17 +353,17 @@ function applyDuel(room, attackerWon, bonus) {
       log(room, `Kula pada! Tvrđava ${D.name} ima još ${t.towers} ${t.towers === 1 ? "kulu" : "kule"}. Napad se nastavlja!`);
       return askMC(room);
     }
-    // tvrđava pala – napadač preuzima sve
+    // tvrđava pala, napadač preuzima sve
     const gained = D.score;
     room.tiles.forEach(x => { if (x.owner === D.idx) x.owner = A.idx; });
     t.base = false; t.ruin = true; t.value = BASE_VALUE; t.towers = 0;
     A.score += gained; D.score = 0; D.alive = false;
-    log(room, `💀 TVRĐAVA PALA! ${A.name} preuzima sve teritorije i ${gained} bodova od ${D.name}. ${D.name} je eliminisan!`);
+    log(room, `TVRĐAVA PALA! ${A.name} preuzima sve teritorije i ${gained} bodova od ${D.name}. ${D.name} je eliminisan!`);
     return nextAttacker(room);
   }
   const loss = t.value, gain = t.ruin ? 1000 : CAPTURE_VALUE;
   D.score -= loss; A.score += gain; t.owner = A.idx; t.value = CAPTURE_VALUE; t.ruin = false;
-  log(room, `${A.name} osvaja ${coord(room, t.id)} – ${t.name}! (+${gain} / ${D.name} −${loss})`);
+  log(room, `${A.name} osvaja ${coord(room, t.id)} (${t.name})! (+${gain} / ${D.name} -${loss})`);
   nextAttacker(room);
 }
 
@@ -358,9 +383,14 @@ function finish(room) {
 }
 function endGame(room) {
   clearTimeout(room.timer);
-  room.phase = "over"; room.challenge = null; room.turn = -1;
-  log(room, `🏴‍☠️ ${room.players[room.winner].name} je pobjednik i vlasnik blaga!`);
+  room.challenge = null; room.turn = -1;
+  const W = room.players[room.winner];
+  log(room, `${W.name} je pobjednik i vlasnik blaga!`);
+  const file = cutFile("pobjeda-" + slug(W));
+  // prvo cutscena pobjede, tek onda ekran s rezultatima
+  room.cutscene = { type: "win", file, winner: room.winner };
   broadcast(room);
+  setTimer(room, WIN_CUT_MS, () => { room.cutscene = null; room.phase = "over"; broadcast(room); });
 }
 
 // ======================= STANJE ZA KLIJENTE =======================
@@ -377,7 +407,7 @@ function view(room, idx) {
     isHost: me.token === room.host, map: room.map,
     players: room.players.map(p => ({ idx: p.idx, name: p.name, color: p.color, colorName: p.colorName, score: p.score, alive: p.alive, connected: p.connected, wings: p.wings })),
     tiles: room.tiles.map(t => ({ id: t.id, name: t.name, kind: t.kind, owner: t.owner, value: t.value, base: t.base, towers: t.towers, ruin: t.ruin })),
-    turn: room.turn, round: room.round, pickDeadline: room.turn >= 0 ? room.pickDeadline : 0,
+    cutscene: room.cutscene, turn: room.turn, round: room.round, pickDeadline: room.turn >= 0 ? room.pickDeadline : 0,
     options, wingsOptions, wingsAllowed: wingsAllowed(room, idx) && room.turn === idx,
     lastRound: room.phase === "attack" && lastRound(room),
     challenge: c && c.phase ? {
@@ -405,7 +435,7 @@ io.on("connection", socket => {
     const room = rooms.get(String(d && d.code || "").trim().toUpperCase());
     if (!room) return err("Soba s tim kodom ne postoji.");
     if (room.phase !== "lobby") return err("Partija je već počela.");
-    if (room.players.length >= 4) return err("Brod je pun (najviše 4 kapetana).");
+    if (room.players.length >= 3) return err("Brod je pun (najviše 3 kapetana).");
     addPlayer(room, socket, d.name);
     broadcast(room);
   });
@@ -456,27 +486,32 @@ io.on("connection", socket => {
   });
   socket.on("emote", e => {
     const { room, p } = playerOf(socket); if (!room || !p) return;
-    if (!["😂", "😡", "👏", "💀", "🦜", "⚓"].includes(e)) return;
+    if (!EMOTES.includes(e)) return;
     io.to(room.code).emit("emote", { from: p.idx, e });
   });
   socket.on("again", () => {
     const { room, p } = playerOf(socket);
     if (!room || room.phase !== "over" || p.token !== room.host) return;
-    room.phase = "lobby"; room.challenge = null; room.winner = null; room.turn = -1; room.log = [];
+    room.phase = "lobby"; room.challenge = null; room.cutscene = null; room.winner = null; room.turn = -1; room.log = [];
     room.players = room.players.filter(x => x.connected).map((x, i) => Object.assign(x, { idx: i, color: COLORS[i].hex, colorName: COLORS[i].name, score: 0, alive: true, wings: true }));
     log(room, "Nova partija! Čekamo posadu...");
     room.players.forEach(x => io.to(x.sid).emit("joined", { code: room.code, token: x.token, idx: x.idx }));
     broadcast(room);
   });
+  socket.on("leave", () => {
+    const { room, p } = playerOf(socket);
+    if (!room || !p || room.phase !== "lobby") return;
+    p.connected = false;
+    socket.leave(room.code);
+    socket.data.code = null; socket.data.token = null;
+    removeFromLobby(room, p);
+    socket.emit("left");
+  });
   socket.on("disconnect", () => {
     const { room, p } = playerOf(socket); if (!room || !p || p.sid !== socket.id) return;
     p.connected = false;
     if (room.phase === "lobby") {
-      room.players = room.players.filter(x => x !== p);
-      room.players.forEach((x, i) => { x.idx = i; x.color = COLORS[i].hex; x.colorName = COLORS[i].name; });
-      if (!room.players.length) return rooms.delete(room.code);
-      if (room.host === p.token) room.host = room.players[0].token;
-      room.players.forEach(x => x.connected && io.to(x.sid).emit("joined", { code: room.code, token: x.token, idx: x.idx }));
+      removeFromLobby(room, p);
     } else if (room.challenge && ["mc", "guess"].includes(room.challenge.phase) && connectedAllAnswered(room)) {
       (room.challenge.phase === "mc" ? resolveMC : resolveGuess)(room);
     } else if (room.turn === p.idx && ["base", "expand", "attack"].includes(room.phase)) {
