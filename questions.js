@@ -170,4 +170,8 @@ const GUESS = [
   ["Koliko je stepeni Celzijusa tačka ključanja vode na nivou mora?", 100, "Voda ključa na 100 °C."]
 ];
 
-module.exports = { MC, GUESS };
+// Dodatna pitanja se spajaju s osnovnim (duplikati po tekstu pitanja se preskaču)
+const extra = require("./questions-extra");
+const norm = s => String(s).toLowerCase().replace(/[^a-zčćžšđ0-9 ]/g, "");
+function merge(base, more) { const seen = new Set(base.map(q => norm(q[0]))); return base.concat(more.filter(q => !seen.has(norm(q[0])) && seen.add(norm(q[0])))); }
+module.exports = { MC: merge(MC, extra.MC), GUESS: merge(GUESS, extra.GUESS) };

@@ -31,10 +31,22 @@ Napomena: stanje soba je u memoriji, pa se partije gube pri restartu Rendera (be
 Slike su u `public/cutscenes/`. Napad: `napadac-branilac.jpeg` (npr. `crveni-plavi.jpeg`), trajanje 1,5 s. Pobjeda: `pobjeda-boja.jpeg`, trajanje 4 s. Boje po redoslijedu ulaska: Crveni, Plavi, Zeleni. Ako slika za neki par ne postoji (npr. za zlatnog igrača), cutscena se tiho preskače. Trajanje se mijenja u `server.js` (`ATTACK_CUT_MS`, `WIN_CUT_MS`).
 
 ## Dodavanje pitanja
-`questions.js`: `MC` = `[pitanje, TAČAN, pogrešan, pogrešan, pogrešan]` (server miješa redoslijed), `GUESS` = `[pitanje, broj, objašnjenje]`.
+Osnovna pitanja su u `questions.js`, a dodatna u `questions-extra.js` (spajaju se automatski, duplikati po tekstu pitanja se preskaču). Ukupno ima 192 pitanja s ponuđenim odgovorima i 63 pitanja procjene. Format: `MC` = `[pitanje, TAČAN, pogrešan, pogrešan, pogrešan]` (server miješa redoslijed), `GUESS` = `[pitanje, broj, objašnjenje]`.
 
 ## Test s botovima
 ```bash
 FAST=1 PORT=3111 node server.js &
 PLAYERS=3 PORT=3111 npm test
 ```
+
+## Šta je novo u ovoj verziji
+- **Mobilni raspored preko cijelog ekrana**: cijela mapa je uvijek vidljiva, igrači su u kompaktnom redu, a akcija je u donjoj traci koja više ne prekriva mapu. Dnevnik i poruke su u fioci (dugme pored zvuka).
+- **Ljepša mapa**: teksture terena (pijesak, džungla, stijene, močvara), osvjetljenje reljefa, šrafura u boji vlasnika (čitljivo i kad se boje teško razlikuju), piratske zastave s lobanjom, svjetlucanje mora i hobotnica u uglu.
+- **Strelica napada**: pri biranju mete i tokom duela vidi se odakle se napada.
+- **Fluidnost**: brojke bodova plutaju iznad igrača (+400, -200), traka "Tvoj potez!", odbrojavanje s brojem sekundi i kucanjem zadnjih 5 sekundi, vibracija na mobitelu, pamćenje postavke zvuka.
+- **Računar**: tipke A do D (ili 1 do 4) za odgovor, Enter za napad, Esc za zatvaranje prozora.
+- **Lobi**: tri mjesta za kapetane, dugme "Podijeli link" koristi dijeljenje na mobitelu.
+- **Aplikacija na početnom ekranu**: dodan je `manifest.webmanifest` i ikona, pa se igra može instalirati na mobitel i otvarati preko cijelog ekrana.
+- **Nova pitanja**: dodano 87 pitanja s ponuđenim odgovorima i 17 pitanja procjene (gusari, geografija BiH i svijeta, nauka, historija, sport).
+
+Pravila igre i serverska logika nisu mijenjani.

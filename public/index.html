@@ -3,9 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0b2a3f">
+<meta name="theme-color" content="#06263d">
+<meta name="description" content="Pirati i pusto ostrvo: kviz-bitka za teritorije za 2 ili 3 kapetana">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Pirati">
 <title>Pirati i pusto ostrvo</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -19,7 +25,7 @@
   <!-- POČETNA -->
   <section id="screenHome" class="screen">
     <div class="hero">
-      <div class="orn" aria-hidden="true"></div>
+      <svg class="emblem" viewBox="0 0 120 100" aria-hidden="true"><g stroke="#2a1608" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M18 78L98 22" stroke="#f6e7c1" stroke-width="9"/><path d="M102 78L22 22" stroke="#f6e7c1" stroke-width="9"/><g fill="#f6e7c1"><circle cx="14" cy="82" r="6"/><circle cx="22" cy="86" r="6"/><circle cx="106" cy="82" r="6"/><circle cx="98" cy="86" r="6"/><circle cx="14" cy="18" r="6"/><circle cx="22" cy="14" r="6"/><circle cx="106" cy="18" r="6"/><circle cx="98" cy="14" r="6"/></g><path d="M60 14C40 14 30 28 30 44c0 9 4 15 10 19v9h40v-9c6-4 10-10 10-19 0-16-10-30-30-30Z" fill="#fff6dc"/></g><g fill="#2a1608"><ellipse cx="48" cy="46" rx="8" ry="9"/><ellipse cx="72" cy="46" rx="8" ry="9"/><path d="M60 54l-5 10h10Z"/><path d="M47 72v-6M54 72v-6M60 72v-6M66 72v-6M73 72v-6" stroke="#2a1608" stroke-width="2.4" fill="none"/></g></svg>
       <h1>Pirati i<br>pusto ostrvo</h1>
       <p class="sub">Kviz-bitka za teritorije za 2 ili 3 kapetana</p>
     </div>
@@ -41,7 +47,7 @@
     <div class="card">
       <div class="small">Kod sobe, pošalji prijateljima</div>
       <div id="lobbyCode" class="bigcode">----</div>
-      <button id="btnCopy" class="btn ghost">Kopiraj link za pridruživanje</button>
+      <button id="btnCopy" class="btn ghost">Podijeli link za pridruživanje</button>
       <h3>Posada</h3>
       <div id="lobbyPlayers" class="lobbyPlayers"></div>
       <div id="lobbySettings"></div>
@@ -57,10 +63,11 @@
     <div class="topbar">
       <div id="roomTag" class="tag"></div>
       <div id="phaseTag" class="tag grow"></div>
-      <button id="btnSound" class="icon" title="Zvuk">Zvuk: da</button>
-      <button id="btnRules3" class="icon" title="Pravila">Pravila</button>
+      <button id="btnSound" class="icon" title="Zvuk" aria-label="Zvuk"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9Z" fill="currentColor"/><path class="snd on" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/><path class="snd off" d="M17 9l5 6M22 9l-5 6"/></svg></button>
+      <button id="btnLog" class="icon" title="Dnevnik i poruke" aria-label="Dnevnik i poruke"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3Z"/><path d="M9 9h6M9 13h6"/></svg></button>
+      <button id="btnRules3" class="icon" title="Pravila" aria-label="Pravila"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.6 2.6 0 1 1 3.6 2.4c-.8.4-1.1.9-1.1 1.8M12 17h.01"/></svg></button>
     </div>
-    <div id="banner" class="banner"></div>
+    <div id="banner" class="banner" aria-live="polite"></div>
     <div class="layout">
       <div class="mapCol">
         <div id="players" class="players"></div>
@@ -68,8 +75,11 @@
       </div>
       <div class="sideCol">
         <div id="action" class="action"></div>
-        <div class="emotes" id="emotes"></div>
-        <div class="logbox"><div class="small">Dnevnik broda</div><div id="log"></div></div>
+        <div class="drawer" id="drawer">
+          <div class="drawerHead"><h3>Dnevnik broda</h3><button class="icon" id="btnDrawerClose" aria-label="Zatvori">Zatvori</button></div>
+          <div class="emotes" id="emotes"></div>
+          <div class="logbox"><div class="small">Dnevnik broda</div><div id="log"></div></div>
+        </div>
       </div>
     </div>
   </section>
@@ -101,6 +111,7 @@
   <!-- CUTSCENA -->
   <div id="cut" class="cut hidden"><div class="cutBox"><div class="cutFrame"><img id="cutImg" alt=""><div id="cutArt" class="cutArt" style="display:none"></div></div><div class="cutCap" id="cutCap"></div></div></div>
 
+  <div id="drawerBack" class="drawerBack"></div>
   <div id="toast" class="toast hidden"></div>
 </div>
 <script src="/socket.io/socket.io.js"></script>
