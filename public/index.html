@@ -1,38 +1,102 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="bs">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#102b3a"><title>Pirati i pusto ostrvo</title>
-  <link rel="stylesheet" href="style.css">
-  <script src="/socket.io/socket.io.js"></script>
-  <script defer src="questions.js"></script><script defer src="game.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b2a3f">
+<title>Pirati i pusto ostrvo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Pirata+One&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div class="sea-bg"></div>
-<header class="topbar"><div class="brand"><span class="brand-mark">☠</span><div><b>PIRATI I PUSTO OSTRVO</b><small>Bitka za posljednju uvalu</small></div></div><button id="soundBtn" class="ghost">♪ Zvuk: isključen</button></header>
-<main>
-<section id="lobbyScreen" class="screen">
-  <div class="hero"><div class="eyebrow">DOBRO DOŠAO, KAPETANE</div><h1>Pronađi blago.<br><em>Osvoji ostrvo.</em></h1><p>Odgovaraj na brojčana pitanja, širi svoju posadu i brani zamak od suparničkih pirata.</p>
-  <div class="lobby-grid">
-    <form id="createForm" class="panel"><h2>Otvori novu sobu</h2><label>Ime kapetana<input id="createName" maxlength="18" placeholder="Npr. Crni Brk" required></label>
-      <label>Broj igrača<select id="playerCount"><option value="2">1 protiv 1</option><option value="3">1 protiv 1 protiv 1</option></select></label>
-      <label>Vrijeme za odgovor<select id="seconds"><option>10</option><option>15</option><option selected>20</option><option>30</option></select></label>
-      <label>Broj krugova<select id="rounds"><option>6</option><option selected>12</option><option>18</option><option>24</option></select></label>
-      <button class="primary" type="submit">☠ Napravi sobu</button>
-    </form>
-    <form id="joinForm" class="panel"><h2>Pridruži se posadi</h2><label>Ime kapetana<input id="joinName" maxlength="18" placeholder="Tvoje piratsko ime" required></label><label>Kod sobe<input id="roomCode" maxlength="6" placeholder="ABC123" required></label><button class="secondary" type="submit">Ukrcaj se</button>
-      <div class="tip">Možeš otvoriti sobu u drugoj kartici preglednika da testiraš igru s više igrača.</div>
-    </form>
+<div id="app">
+
+  <!-- POČETNA -->
+  <section id="screenHome" class="screen">
+    <div class="hero">
+      <div class="skull">🏴‍☠️</div>
+      <h1>Pirati i<br>pusto ostrvo</h1>
+      <p class="sub">Kviz-bitka za teritorije za 2–4 kapetana</p>
+    </div>
+    <div class="card">
+      <label for="name">Ime kapetana</label>
+      <input id="name" maxlength="16" placeholder="npr. Crnobradi" autocomplete="off">
+      <button id="btnCreate" class="btn primary">⚓ Napravi novu sobu</button>
+      <div class="or">ili uđi u postojeću</div>
+      <div class="row">
+        <input id="code" maxlength="4" placeholder="KOD" autocapitalize="characters" autocomplete="off">
+        <button id="btnJoin" class="btn">Uđi</button>
+      </div>
+      <button id="btnRules" class="btn ghost">📜 Pravila igre</button>
+    </div>
+  </section>
+
+  <!-- LOBI -->
+  <section id="screenLobby" class="screen hidden">
+    <div class="card">
+      <div class="small">Kod sobe — pošalji prijateljima</div>
+      <div id="lobbyCode" class="bigcode">----</div>
+      <button id="btnCopy" class="btn ghost">🔗 Kopiraj link za pridruživanje</button>
+      <h3>Posada</h3>
+      <div id="lobbyPlayers" class="lobbyPlayers"></div>
+      <div id="lobbySettings"></div>
+      <button id="btnStart" class="btn primary">🧭 Kreni na ostrvo</button>
+      <div id="lobbyHint" class="small"></div>
+      <button id="btnRules2" class="btn ghost">📜 Pravila igre</button>
+    </div>
+  </section>
+
+  <!-- IGRA -->
+  <section id="screenGame" class="screen hidden">
+    <div class="topbar">
+      <div id="roomTag" class="tag"></div>
+      <div id="phaseTag" class="tag grow"></div>
+      <button id="btnSound" class="icon" title="Zvuk">🔊</button>
+      <button id="btnRules3" class="icon" title="Pravila">📜</button>
+    </div>
+    <div id="banner" class="banner"></div>
+    <div class="layout">
+      <div class="mapCol">
+        <div id="players" class="players"></div>
+        <div class="mapWrap"><svg id="map" xmlns="http://www.w3.org/2000/svg"></svg></div>
+      </div>
+      <div class="sideCol">
+        <div id="action" class="action"></div>
+        <div class="emotes" id="emotes"></div>
+        <div class="logbox"><div class="small">Dnevnik broda</div><div id="log"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- DUEL -->
+  <div id="duel" class="modal hidden"><div class="sheet" id="duelSheet"></div></div>
+  <!-- KRAJ -->
+  <div id="over" class="modal hidden"><div class="sheet" id="overSheet"></div></div>
+  <!-- PRAVILA -->
+  <div id="rules" class="modal hidden"><div class="sheet rulesSheet">
+    <h2>📜 Pravila</h2>
+    <ol>
+      <li><b>Tvrđave.</b> Svaki kapetan redom postavlja tvrđavu (3 kule) na jedno polje. Vrijedi <b>1000</b> bodova. Tvrđave ne smiju biti jedna uz drugu.</li>
+      <li><b>Širenje.</b> Bez pitanja! Kapetani redom (zmijski redoslijed 1-2-3-3-2-1…) uzimaju po jedno polje, svako vrijedi <b>200</b>. <b>Moraš uzeti polje uz svoju teritoriju</b> (npr. s A1 možeš uzeti A2 ili B1). Ako takvih nema, biraš bilo koje slobodno polje. Traje dok se sva polja ne zauzmu.</li>
+      <li><b>Bitka.</b> Svaki kapetan u svakom krugu napada jednom. I napadač i branilac dobiju isto pitanje s 4 odgovora.
+        <ul>
+          <li>Napadač tačan, branilac netačan → napadač osvaja polje.</li>
+          <li>Napadač netačan → odbrana uspješna. Ako je branilac tačan, dobija <b>+100</b>.</li>
+          <li>Oboje tačno → odlučuje <b>pitanje procjene</b> (brojčano): bliži pobjeđuje, a ako je isto — brži.</li>
+        </ul></li>
+      <li><b>Osvajanje.</b> Napadač dobija <b>+400</b>, a branilac gubi trenutnu vrijednost polja. Osvojeno polje od tada vrijedi 400.</li>
+      <li><b>Krugovi.</b> Krug 1: samo susjedna polja, tvrđave su sigurne. Srednji krugovi: susjedna polja uključujući tvrđave. Jednom u igri možeš ispaliti <b>top dometa 🔱</b> i napasti udaljeno polje. <b>Zadnji krug:</b> napadaš bilo koje polje, a prvi napada onaj s najviše bodova.</li>
+      <li><b>Tvrđava.</b> Da je preuzmeš, moraš dobiti <b>3 uzastopna duela</b> (po jedan za svaku kulu). Ako izgubiš, srušene kule ostaju srušene. Kad padne zadnja kula, napadač preuzima <b>sve bodove i polja</b> poraženog, a on ispada. Napad na srušenu tvrđavu (ruševinu) vrijedi 1000.</li>
+      <li><b>Pobjednik</b> je kapetan s najviše bodova. Ako je izjednačeno, odlučuje pitanje procjene.</li>
+    </ol>
+    <button class="btn primary" id="btnCloseRules">Razumijem!</button>
   </div></div>
-</section>
-<section id="gameScreen" class="screen hidden">
-  <div class="game-head"><div><div class="eyebrow">TAJNI KARTOGRAFSKI ZAPIS</div><h1>Ostrvo <span id="roomLabel"></span></h1></div><div class="phase-pill" id="phaseLabel">Čekanje</div></div>
-  <div class="game-layout">
-    <aside class="sidebar"><div class="panel"><h2>🏴‍☠️ Posade</h2><div id="players"></div></div><div class="panel rules"><h2>Pravila ukratko</h2><p><b>Neutralna teritorija:</b> +200 bodova.</p><p><b>Osvojena teritorija:</b> +400 bodova.</p><p><b>Odbrana:</b> +100 bodova.</p><p><b>Zamak:</b> 3 kule, početna vrijednost 1.000 bodova. Svaka srušena kula napadaču donosi 250 bodova.</p><p>Odgovori se porede po apsolutnoj razlici od tačnog broja. Kod istog odstupanja pobjeđuje brži odgovor.</p></div></aside>
-    <section class="board-area"><div class="board-caption"><span>MAPA PUSTOG OSTRVA</span><span>18 teritorija · 5 × 8 okvir mora</span></div><div id="map" class="map-frame"></div><div id="status" class="status">Čekamo posadu...</div><div id="actionPanel" class="panel action-panel"></div></section>
-  </div>
-  <div id="questionModal" class="modal hidden"><div class="modal-card"><div class="eyebrow">BROJČANI IZAZOV</div><div class="timer" id="timer">20</div><h2 id="questionText">Pitanje</h2><p id="questionHint">Unesi broj što bliži tačnom odgovoru.</p><form id="answerForm"><input id="answerInput" type="number" step="1" placeholder="Tvoj broj" required><button class="primary">Pošalji odgovor</button></form><div id="answeredText" class="muted"></div></div></div>
-</section>
-</main>
-<footer>Napomena: igra koristi vlastitu bazu brojčanih pitanja i pojednostavljena pravila teritorijalnog osvajanja.</footer>
-</body></html>
+
+  <div id="toast" class="toast hidden"></div>
+</div>
+<script src="/socket.io/socket.io.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
