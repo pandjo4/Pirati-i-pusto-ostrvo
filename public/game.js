@@ -1,5 +1,5 @@
 "use strict";
-const socket = io();
+const socket = io({ transports: ["websocket", "polling"] });
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const LS = "pirati-triviador";
@@ -127,15 +127,18 @@ function renderTop() {
   $("phaseTag").textContent = ph + (S.lastRound ? " | zadnji krug" : "");
   $("banner").textContent = S.message || ""; $("banner").classList.toggle("mine", S.turn === S.you && !S.challenge && S.phase !== "over");
 }
+let playersKey = "";
 function renderPlayers() {
   const act = S.challenge ? [S.challenge.att] : [S.turn];
+  const pk = JSON.stringify([S.players.map(p => [p.idx, p.name, p.score, p.alive, p.wings, p.connected, p.color]), act, S.phase, S.you, S.tiles.map(t => (t.owner ?? "") + (t.base ? "b" + t.towers : "")).join()]);
+  if (pk !== playersKey || !$("players").children.length) { playersKey = pk;
   $("players").innerHTML = S.players.map(p => {
     const bases = S.tiles.filter(t => t.owner === p.idx && t.base).reduce((a, t) => a + t.towers, 0);
     const cnt = S.tiles.filter(t => t.owner === p.idx).length;
     return `<div class="pc ${act.includes(p.idx) ? "active" : ""} ${p.alive ? "" : "dead"} ${p.idx === S.you ? "me" : ""}" data-i="${p.idx}" style="--c:${p.color}">
       <div class="n"><i class="hat">&#9760;</i><span class="nm">${esc(p.name)}</span></div><div class="row1"><div class="s" data-v="${p.score}">${shown[p.idx] ?? p.score}</div>${bases ? hpBar(bases) : ""}</div>
       <div class="m">${p.alive ? `<span title="Polja">${cnt} polja</span>` : "<span>ispao</span>"}${p.alive && p.wings && S.phase === "attack" ? '<span class="topTag" title="Top dometa">top</span>' : ""}${p.connected ? "" : '<span class="off">offline</span>'}</div></div>`;
-  }).join("");
+  }).join(""); }
   S.players.forEach(p => {
     countUp(p.idx, p.score);
     const prev = lastScore[p.idx], d = p.score - (prev ?? p.score);
@@ -206,6 +209,10 @@ function buildMap() {
   const all = P.map(p => p.d).join("");
   const ring = (w, col, extra = "") => `<path d="${all}" fill="${col}" stroke="${col}" stroke-width="${w}" stroke-linejoin="round" ${extra}/>`;
   const ship = (x, y, s, d) => `<g transform="translate(${x} ${y}) scale(${s})"><g class="sail" style="animation-delay:-${d}s"><path d="M-22 6H22L14 18H-14Z" fill="#6b3d18"/><path d="M0 6V-30" stroke="#3b2410" stroke-width="2.5"/><path d="M2-27Q22-16 2-2ZM-3-22Q-18-12-3-2Z" fill="#fff3d6"/><path d="M0-30L12-34L0-37Z" fill="#222"/><path d="M-30 20q8-5 15 0t15 0t15 0t15 0" stroke="#fff9" fill="none" stroke-width="2"/></g></g>`;
+  const wrap = svg.parentElement;
+  let sea = wrap.querySelector(".seaBG"); if (!sea) { sea = document.createElement("div"); sea.className = "seaBG"; sea.innerHTML = "<i></i>"; wrap.insertBefore(sea, svg); }
+  let ov = wrap.querySelector("#ambSvg"); if (!ov) { ov = document.createElementNS(SVGNS, "svg"); ov.id = "ambSvg"; ov.setAttribute("aria-hidden", "true"); wrap.appendChild(ov); }
+  ov.setAttribute("viewBox", `-80 -80 ${W} ${H}`);
   svg.innerHTML = `<defs><radialGradient id="sea" gradientUnits="userSpaceOnUse" cx="150" cy="300" r="520"><stop stop-color="#27b3c4"/><stop offset=".55" stop-color="#11719b"/><stop offset="1" stop-color="#08324f"/></radialGradient>
   <pattern id="wv" width="70" height="40" patternUnits="userSpaceOnUse"><path d="M5 12q10-8 20 0t20 0M40 32q8-6 16 0t16 0" fill="none" stroke="#fff3" stroke-width="2" stroke-linecap="round"/></pattern>
   ${Object.entries(TX).map(([k, v]) => `<pattern id="tx_${k}" width="16" height="16" patternUnits="userSpaceOnUse">${v}</pattern>`).join("")}
@@ -213,17 +220,17 @@ function buildMap() {
   ${S.players.map((p, i) => `<pattern id="ph${i}" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="10" height="10" fill="${p.color}" fill-opacity=".12"/><rect width="3.4" height="10" fill="${p.color}" fill-opacity=".42"/></pattern>`).join("")}
   ${Object.entries(KIND).map(([k, [a, b]]) => `<radialGradient id="g_${k}" cx=".4" cy=".35" r=".75"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></radialGradient>`).join("")}
   ${P.map((p, i) => `<clipPath id="cp${i}"><path d="${p.d}"/></clipPath>`).join("")}</defs>
-  <rect x="-1500" y="-200" width="3300" height="${H + 400}" fill="url(#sea)"/><rect class="wave" x="-1500" y="-200" width="3400" height="${H + 400}" fill="url(#wv)"/>
-  ${Array.from({ length: 18 }, (_, i) => { const x = -70 + R() * (W - 20), y = -70 + R() * (H - 20); return `<path class="spark" style="animation-delay:-${(R() * 3).toFixed(2)}s" transform="translate(${x.toFixed(0)} ${y.toFixed(0)})" d="M0-5L1.2-1.2L5 0L1.2 1.2L0 5L-1.2 1.2L-5 0L-1.2-1.2Z" fill="#fff"/>`; }).join("")}
   <g opacity=".22">${ring(86, "#7ff5e0")}</g><g opacity=".4">${ring(56, "#8ffbe6")}</g>
   <path class="foam" d="${all}" fill="none" stroke="#fff" stroke-width="40" stroke-linejoin="round"/><path d="${all}" fill="#1c9fb4" stroke="#1c9fb4" stroke-width="31" stroke-linejoin="round"/>
   <g transform="translate(0 13)">${ring(24, "#8a5a2b")}</g>${ring(24, "#ffedb5")}
-  <g id="tiles"></g><g id="amb">${ship(-52, 120, .8, 0)}${ship(358, 410, .95, 3)}${ship(-55, 485, .55, 5)}
+  <g id="tiles"></g><g id="arrow"></g><g id="fx"></g>`;
+  ov.innerHTML = `${Array.from({ length: 18 }, (_, i) => { const x = -70 + R() * (W - 20), y = -70 + R() * (H - 20); return `<path class="spark" style="animation-delay:-${(R() * 3).toFixed(2)}s" transform="translate(${x.toFixed(0)} ${y.toFixed(0)})" d="M0-5L1.2-1.2L5 0L1.2 1.2L0 5L-1.2 1.2L-5 0L-1.2-1.2Z" fill="#fff"/>`; }).join("")}<g id="amb">${ship(-52, 120, .8, 0)}${ship(358, 410, .95, 3)}${ship(-55, 485, .55, 5)}
   <g transform="translate(352 90)"><path class="sail" d="M-10 5Q0-18 8 5Z" fill="#234b5e"/></g>
   <g transform="translate(150 -48)"><circle r="23" fill="#f6e7c1cc" stroke="#7a4a1c" stroke-width="3"/><path class="needle" d="M0-19L5 0L0 19L-5 0Z" fill="#c0392b"/><circle r="3" fill="#3b2410"/></g>
   <g transform="translate(${cols * U + 62} ${rows * U * .42})"><ellipse cx="2" cy="2" rx="20" ry="7" fill="#fff" opacity=".45"/><ellipse cx="2" cy="2" rx="12" ry="4" fill="#0b3a58" opacity=".6"/><g class="tent"><path d="M0 0C-26-4-40-22-34-44C-30-58-44-62-50-74" stroke="#4d3270" stroke-width="13" fill="none" stroke-linecap="round"/><path d="M0 0C-26-4-40-22-34-44C-30-58-44-62-50-74" stroke="#cdb0f0" stroke-width="4" stroke-dasharray="0 10" fill="none" stroke-linecap="round" opacity=".8"/></g></g>
   ${[0, 1, 2].map(i => `<g transform="translate(0 ${70 + i * 190})"><path class="gull" style="animation-delay:-${i * 7}s" d="M-9 0q4.500-6 9 0q4.500-6 9 0" fill="none" stroke="#fff" stroke-width="2.2"/></g>`).join("")}
-  ${[0, 1].map(i => `<g class="cloud" style="animation-delay:-${i * 31}s" fill="#fff" opacity=".13"><ellipse cy="${90 + i * 300}" rx="70" ry="24"/><ellipse cx="40" cy="${75 + i * 300}" rx="40" ry="22"/></g>`).join("")}</g><g id="arrow"></g><g id="fx"></g>`;
+  ${[0, 1].map(i => `<g class="cloud" style="animation-delay:-${i * 31}s" fill="#fff" opacity=".13"><ellipse cy="${90 + i * 300}" rx="70" ry="24"/><ellipse cx="40" cy="${75 + i * 300}" rx="40" ry="22"/></g>`).join("")}</g>`;
+  
   S.tiles.forEach(t => {
     const p = P[t.id], { x, y } = p, g = mk("g", { class: "tile", "data-id": t.id }, svg.querySelector("#tiles"));
     add(g, `<path class="ter" d="${p.d}" fill="url(#g_${t.kind})"/><path class="tex" d="${p.d}" fill="url(#tx_${t.kind})"/><path class="shade" d="${p.d}" fill="url(#shade)"/><path class="own" d="${p.d}"/><path class="hatch" d="${p.d}" fill="transparent"/><path class="rim" d="${p.d}" clip-path="url(#cp${t.id})"/>
@@ -272,8 +279,12 @@ function mapEvents() {
   });
   prevT = S.tiles.map(t => ({ owner: t.owner, towers: t.towers }));
 }
+let mapSig = "";
 function renderMap() {
-  if (mapKey !== S.map.seed + "_" + S.map.cols) buildMap();
+  if (mapKey !== S.map.seed + "_" + S.map.cols) { buildMap(); mapSig = ""; }
+  const sig = JSON.stringify([S.tiles.map(t => [t.owner, t.value, t.towers, t.base, t.ruin]), wingsMode ? S.wingsOptions : S.options, selected, S.challenge ? S.challenge.tile : null, S.cutscene ? S.cutscene.tile : null, !!S.challenge, S.players.map(p => p.color)]);
+  if (sig === mapSig) { mapEvents(); updateArrow(); return; }
+  mapSig = sig;
   const opts = new Set(wingsMode ? S.wingsOptions : S.options), target = (S.challenge || S.cutscene || {}).tile;
   S.tiles.forEach(t => {
     const g = document.querySelector(`.tile[data-id="${t.id}"]`); if (!g) return;
@@ -476,3 +487,27 @@ function renderCut() {
 
 // ---------- visina trake akcije na mobitelu ----------
 if (window.ResizeObserver) new ResizeObserver(() => document.documentElement.style.setProperty("--abh", $("action").offsetHeight + "px")).observe($("action"));
+
+
+// ---------- performanse: pauziraj animacije kad je mapa prekrivena, automatski "lite" na slabim uređajima ----------
+const cover = () => document.body.classList.toggle("covered", ["duel", "over", "rules", "cut"].some(i => !$(i).classList.contains("hidden")) || document.hidden);
+new MutationObserver(cover).observe(document.getElementById("app"), { subtree: true, attributes: true, attributeFilter: ["class"] });
+document.addEventListener("visibilitychange", cover);
+(function fpsWatch() {
+  const saved = localStorage.getItem("pirati-lite");
+  const weak = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4;
+  if (saved === "1" || (saved === null && weak)) document.body.classList.add("lite");
+  let tries = 0;
+  const sample = () => {
+    if (document.hidden || !S || S.phase === "lobby" || document.body.classList.contains("covered")) return setTimeout(sample, 4000);
+    let n = 0, t0 = performance.now(), last = t0, worst = 0;
+    const loop = now => { n++; worst = Math.max(worst, now - last); last = now;
+      if (now - t0 < 2500) return requestAnimationFrame(loop);
+      const fps = n / ((now - t0) / 1000);
+      if (fps < 40 && !document.body.classList.contains("lite")) { document.body.classList.add("lite"); localStorage.setItem("pirati-lite", "1"); }
+      if (++tries < 3) setTimeout(sample, 8000);
+    };
+    requestAnimationFrame(loop);
+  };
+  setTimeout(sample, 4000);
+})();

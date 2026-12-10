@@ -62,7 +62,7 @@ input,select{width:100%;font:inherit;font-weight:800;padding:12px 14px;border-ra
 .logbox .small{color:#fff}
 #log div{padding:3px 0;border-bottom:1px solid #fff2}
 #log div:last-child{color:var(--gold)}
-.modal{position:fixed;inset:0;background:#000a;display:flex;align-items:flex-end;justify-content:center;z-index:50;padding:0;backdrop-filter:blur(3px)}
+.modal{position:fixed;inset:0;background:#000a;display:flex;align-items:flex-end;justify-content:center;z-index:50;padding:0}
 @media(min-width:700px){.modal{align-items:center;padding:20px}}
 .sheet{width:100%;max-width:560px;margin:0;max-height:94vh;max-height:94dvh;overflow:auto;border-radius:22px 22px 0 0;padding-bottom:calc(18px + env(safe-area-inset-bottom));overscroll-behavior:contain}
 @media(min-width:700px){.sheet{border-radius:22px}}
@@ -195,7 +195,7 @@ html,body{background:#06263d}
 #overSheet{position:relative;overflow-x:hidden}
 
 /* cutscena u okviru */
-.cut{position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;padding:16px;background:#020b14b0;backdrop-filter:blur(4px);cursor:pointer}
+.cut{position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;padding:16px;background:#020b14d0;cursor:pointer}
 .cutBox{width:min(680px,100%,110vh);text-align:center}
 .cutFrame{position:relative;overflow:hidden;border:7px solid var(--c);border-radius:20px;background:#000;box-shadow:0 0 0 3px #ffd34d,0 0 45px 8px var(--c),0 20px 50px #000}
 .cutFrame img{display:block;width:100%;height:auto}
@@ -376,7 +376,7 @@ input:focus,select:focus{outline:none;border-color:#c9922c;box-shadow:0 0 0 4px 
   .drawer .logbox{max-height:36dvh}
   .drawer .logbox>.small{display:none}
   .drawer .emotes{justify-content:flex-start}
-  .modal{backdrop-filter:none;background:#000a}
+  .modal{background:#000a}
   .sheet{max-height:88dvh}
 }
 @media(min-width:900px){
@@ -410,3 +410,39 @@ input:focus,select:focus{outline:none;border-color:#c9922c;box-shadow:0 0 0 4px 
 .pc.me .n::after{flex:none;white-space:nowrap}
 @media(max-width:899px){.pc.me .n::after{content:" ti";font-size:10px;padding:0 5px;margin-left:3px;border-radius:999px;background:var(--c);color:#fff;opacity:1}}
 @media(min-width:900px){.selrow{flex-direction:column}.selrow .btn.go{width:100%;min-height:54px}}
+
+
+/* ===== PERFORMANSE ===== */
+/* more i valovi su sad HTML slojevi koje GPU pomjera, a ne crtež cijelog SVG-a */
+.mapWrap{contain:layout paint}
+.seaBG{position:absolute;inset:0;overflow:hidden;background:radial-gradient(120% 110% at 40% 55%,#27b3c4 0%,#11719b 55%,#08324f 100%);pointer-events:none}
+.seaBG i{position:absolute;left:-120px;top:-80px;right:-120px;bottom:-80px;opacity:.55;will-change:transform;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='70' height='40'%3E%3Cpath d='M5 12q10-8 20 0t20 0M40 32q8-6 16 0t16 0' fill='none' stroke='%23fff' stroke-opacity='.2' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
+  animation:waveMove 9s linear infinite}
+@keyframes waveMove{to{transform:translate3d(-70px,40px,0)}}
+#map{position:absolute;inset:0;width:100%;height:100%;max-height:none;background:transparent}
+#ambSvg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;will-change:transform}
+.foam{animation:none;opacity:.7}
+.mapWrap::after{z-index:3}
+/* jeftinije oznake polja */
+.tile{transition:transform .2s ease}
+.tile.sel{filter:none}
+.tile.can .hl{animation:blink 1.4s ease-in-out infinite alternate}
+.tile .own{transition:none}
+.btn.primary::after,.hp::after{left:0;width:100%;transform:translateX(-120%);animation:shine2 2.8s infinite}
+@keyframes shine2{60%,100%{transform:translateX(130%)}}
+.hp.n1{animation:none;box-shadow:0 0 10px 2px #ff3b2f}
+.tbar i{transition:none;will-change:width}
+/* kad je mapa prekrivena prozorom ili je tab skriven, sve ambijentalno stoji */
+body.covered .seaBG i,body.covered #ambSvg *,body.covered #map *,body.covered .scene *{animation-play-state:paused!important}
+.screen.hidden~*,#screenGame:not(.hidden)~.scene{}
+/* lite: slabiji uređaji, ostaje ljepota ali bez skupih sitnica */
+body.lite .spark,body.lite .cloud,body.lite .gull,body.lite .smoke,body.lite .bubble,body.lite .glow,body.lite .sway,body.lite .needle,body.lite .tent,body.lite .sail{animation:none!important}
+body.lite .smoke{display:none}
+body.lite .tile.can .hl{animation:none}
+body.lite .scene .sw,body.lite .scene .boat,body.lite .scene .boat svg{animation:none}
+body.lite .seaBG i{animation-duration:16s}
+body.lite .pc.active{animation:none}
+body.lite .coin{display:none}
+@media(max-width:700px){.spark,.cloud,.gull,.smoke,.bubble{animation:none!important}.smoke{display:none}}
+body:has(#screenGame:not(.hidden)) .scene *{animation:none!important}

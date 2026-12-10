@@ -8,8 +8,12 @@ const { MC, GUESS } = require("./questions");
 
 const app = express();
 const server = http.createServer(app);
-const io = new Server(server, { cors: { origin: "*" } });
-app.use(express.static(path.join(__dirname, "public")));
+const io = new Server(server, { cors: { origin: "*" }, transports: ["websocket", "polling"], perMessageDeflate: { threshold: 512 }, pingInterval: 20000, pingTimeout: 30000 });
+app.use(require("compression")());
+app.use(express.static(path.join(__dirname, "public"), {
+  maxAge: "7d", etag: true,
+  setHeaders: (res, f) => { if (/\.(html|webmanifest)$/.test(f) || /(game|style|questions)\.(js|css)$/.test(f)) res.setHeader("Cache-Control", "no-cache"); }
+}));
 app.get("/health", (_, res) => res.json({ ok: true, rooms: rooms.size }));
 
 // ======================= KONSTANTE =======================
