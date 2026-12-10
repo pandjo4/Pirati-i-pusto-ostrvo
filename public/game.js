@@ -26,6 +26,8 @@ const sfx = {
 const paintSound = () => { $("btnSound").classList.toggle("muted", !soundOn); $("btnSound").setAttribute("aria-pressed", String(soundOn)); };
 paintSound();
 $("btnSound").onclick = () => { soundOn = !soundOn; localStorage.setItem("pirati-sound", soundOn ? "1" : "0"); paintSound(); if (soundOn) sfx.pick(); };
+const unlockAudio = () => { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === "suspended") actx.resume(); } catch (e) { } };
+["pointerdown", "keydown"].forEach(ev => window.addEventListener(ev, unlockAudio, { once: true, passive: true }));
 const buzz = p => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) { } };
 sfx.tick = () => beep(900, .05, "square", .025);
 
@@ -149,7 +151,7 @@ function renderPlayers() {
 const shown = {};
 function countUp(i, to) {
   const from = shown[i] ?? to, t0 = performance.now(); shown[i] = from;
-  const step = now => { const k = Math.min(1, (now - t0) / 700); shown[i] = Math.round(from + (to - from) * k); const el = document.querySelector(`.pc[data-i="${i}"] .s`); if (!el || +el.dataset.v !== to) return; el.textContent = shown[i]; el.classList.toggle("bump", k < 1); if (k < 1) requestAnimationFrame(step); };
+  const step = now => { const k = Math.min(1, (now - t0) / 700); shown[i] = Math.round(from + (to - from) * k); const el = document.querySelector(`.pc[data-i="${i}"] .s`); if (!el || +el.dataset.v !== to) return; el.textContent = shown[i]; if (k === 1 || !el.classList.contains("bump")) el.classList.toggle("bump", k < 1); if (k < 1) requestAnimationFrame(step); };
   requestAnimationFrame(step);
 }
 const hpBar = (n, hit) => `<span class="hp n${n}">${[0, 1, 2].map(k => `<i class="${k < n ? "on" : k === n && hit ? "break" : ""}"></i>`).join("")}</span>`;
@@ -213,6 +215,11 @@ function buildMap() {
   let sea = wrap.querySelector(".seaBG"); if (!sea) { sea = document.createElement("div"); sea.className = "seaBG"; sea.innerHTML = "<i></i>"; wrap.insertBefore(sea, svg); }
   let ov = wrap.querySelector("#ambSvg"); if (!ov) { ov = document.createElementNS(SVGNS, "svg"); ov.id = "ambSvg"; ov.setAttribute("aria-hidden", "true"); wrap.appendChild(ov); }
   ov.setAttribute("viewBox", `-80 -80 ${W} ${H}`);
+  for (const [id, inner] of [["hlSvg", ""], ["fxSvg", '<g id="fx"></g>']]) {
+    let o = wrap.querySelector("#" + id); if (!o) { o = document.createElementNS(SVGNS, "svg"); o.id = id; o.setAttribute("aria-hidden", "true"); wrap.appendChild(o); }
+    o.setAttribute("viewBox", `-80 -80 ${W} ${H}`); o.innerHTML = inner;
+  }
+  wrap.insertBefore(wrap.querySelector("#hlSvg"), ov);
   svg.innerHTML = `<defs><radialGradient id="sea" gradientUnits="userSpaceOnUse" cx="150" cy="300" r="520"><stop stop-color="#27b3c4"/><stop offset=".55" stop-color="#11719b"/><stop offset="1" stop-color="#08324f"/></radialGradient>
   <pattern id="wv" width="70" height="40" patternUnits="userSpaceOnUse"><path d="M5 12q10-8 20 0t20 0M40 32q8-6 16 0t16 0" fill="none" stroke="#fff3" stroke-width="2" stroke-linecap="round"/></pattern>
   ${Object.entries(TX).map(([k, v]) => `<pattern id="tx_${k}" width="16" height="16" patternUnits="userSpaceOnUse">${v}</pattern>`).join("")}
@@ -223,7 +230,7 @@ function buildMap() {
   <g opacity=".22">${ring(86, "#7ff5e0")}</g><g opacity=".4">${ring(56, "#8ffbe6")}</g>
   <path class="foam" d="${all}" fill="none" stroke="#fff" stroke-width="40" stroke-linejoin="round"/><path d="${all}" fill="#1c9fb4" stroke="#1c9fb4" stroke-width="31" stroke-linejoin="round"/>
   <g transform="translate(0 13)">${ring(24, "#8a5a2b")}</g>${ring(24, "#ffedb5")}
-  <g id="tiles"></g><g id="arrow"></g><g id="fx"></g>`;
+  <g id="tiles"></g><g id="arrow"></g>`;
   ov.innerHTML = `${Array.from({ length: 18 }, (_, i) => { const x = -70 + R() * (W - 20), y = -70 + R() * (H - 20); return `<path class="spark" style="animation-delay:-${(R() * 3).toFixed(2)}s" transform="translate(${x.toFixed(0)} ${y.toFixed(0)})" d="M0-5L1.2-1.2L5 0L1.2 1.2L0 5L-1.2 1.2L-5 0L-1.2-1.2Z" fill="#fff"/>`; }).join("")}<g id="amb">${ship(-52, 120, .8, 0)}${ship(358, 410, .95, 3)}${ship(-55, 485, .55, 5)}
   <g transform="translate(352 90)"><path class="sail" d="M-10 5Q0-18 8 5Z" fill="#234b5e"/></g>
   <g transform="translate(150 -48)"><circle r="23" fill="#f6e7c1cc" stroke="#7a4a1c" stroke-width="3"/><path class="needle" d="M0-19L5 0L0 19L-5 0Z" fill="#c0392b"/><circle r="3" fill="#3b2410"/></g>
@@ -253,7 +260,7 @@ function burst(id, color, boom, delay = 0) {
   if (calm.matches || !P[id]) return;
   const { x, y } = P[id], at = (dx, dy, s) => `translate(${x + dx}px,${y + dy}px) scale(${s})`;
   fxEl(`<circle r="30" fill="none" stroke="${color}" stroke-width="7"/>`, [{ opacity: 1, transform: at(0, 0, .2) }, { opacity: 0, transform: at(0, 0, 2.4) }], 800, delay);
-  for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283, r = 35 + Math.random() * 45; fxEl(`<circle r="${3 + Math.random() * 4}" fill="${boom && i % 2 ? "#ffb52e" : color}" stroke="#fff"/>`, [{ opacity: 1, transform: at(0, 0, 1) }, { opacity: 0, transform: at(Math.cos(a) * r, Math.sin(a) * r + 18, .3) }], 900, delay); }
+  for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283, r = 35 + Math.random() * 45; fxEl(`<circle r="${3 + Math.random() * 4}" fill="${boom && i % 2 ? "#ffb52e" : color}" stroke="#fff"/>`, [{ opacity: 1, transform: at(0, 0, 1) }, { opacity: 0, transform: at(Math.cos(a) * r, Math.sin(a) * r + 18, .3) }], 900, delay); }
   if (boom) setTimeout(() => { const m = $("map").parentElement; m.classList.remove("shake"); void m.offsetWidth; m.classList.add("shake"); }, delay);
 }
 function say(id, txt, delay = 0) {
@@ -303,6 +310,11 @@ function renderMap() {
     g.classList.toggle("sel", selected === t.id || target === t.id);
     g.style.opacity = S.challenge && target != null && target !== t.id ? .65 : 1;
   });
+  const hl = document.querySelector("#hlSvg");
+  if (hl) hl.innerHTML = S.tiles.filter(t => opts.has(t.id) || selected === t.id || target === t.id).map(t => {
+    const sel = selected === t.id || target === t.id;
+    return `<path d="${P[t.id].d}" fill="${sel ? "#fff4" : wingsMode ? "#ff9b3d44" : "#fff3"}" stroke="${sel ? "#ffe14d" : wingsMode ? "#ff9b3d" : "#fff"}" stroke-width="${sel ? 6 : 4}" stroke-dasharray="${sel ? "14 6" : "9 6"}"/>`;
+  }).join("");
   mapEvents(); updateArrow();
 }
 // strelica napada: od najbliže tvoje teritorije do mete (pregled pri biranju i tokom duela)
@@ -442,7 +454,7 @@ setInterval(() => {
   const c = S.challenge;
   if (c && !c.reveal) set($("duelBar"), $("duelSecs"), c.deadline, (S.settings.seconds + (c.phase === "guess" ? 10 : 0)) * 1000, c.participants.includes(S.you) && !c.answered.includes(S.you));
   else if (S.pickDeadline) set($("pickBar"), $("pickSecs"), S.pickDeadline, 45000, S.turn === S.you && !c);
-}, 120);
+}, 200);
 
 // ---------- tastatura (računar): A-D ili 1-4 za odgovor, Enter za potvrdu, Esc za zatvaranje ----------
 document.addEventListener("keydown", e => {
@@ -460,7 +472,8 @@ document.addEventListener("keydown", e => {
 
 // ---------- cutscene ----------
 const CUT_FILES = ["crveni-plavi", "crveni-zeleni", "plavi-crveni", "plavi-zeleni", "zeleni-crveni", "zeleni-plavi", "pobjeda-crveni", "pobjeda-plavi", "pobjeda-zeleni"];
-window.addEventListener("load", () => setTimeout(() => CUT_FILES.forEach(n => { const i = new Image(); i.src = "cutscenes/" + n + ".jpeg"; }), 800));
+const CUT_KEEP = [];
+window.addEventListener("load", () => setTimeout(() => CUT_FILES.forEach((n, k) => setTimeout(() => { const i = new Image(); i.src = "cutscenes/" + n + ".jpeg"; CUT_KEEP.push(i); i.decode && i.decode().catch(() => { }); }, k * 250)), 1500));
 function renderCut() {
   const el = $("cut"), c = S.cutscene; el.onclick = () => el.classList.add("hidden");
   if (!c) { el.classList.add("hidden"); el.classList.remove("show"); cutKey = ""; return; }
@@ -475,12 +488,16 @@ function renderCut() {
     art.style.background = c.type === "win" ? `radial-gradient(circle at 50% 40%, ${col(c.winner)}, #0b2a3f 75%)` : `linear-gradient(115deg, ${col(c.att)} 0 49%, #fff 49% 51%, ${col(c.def)} 51% 100%)`;
     art.innerHTML = c.type === "win" ? '<div class="crown">&#9819;</div><div class="big">POBJEDA!</div>' : `<div class="big">${esc(P[c.att].name)}</div><div class="swords">&#9876;</div><div class="big">${esc(P[c.def].name)}</div>`;
   } else $("cutImg").src = c.file;
+  const reveal = () => {
+    if (cutKey !== key) return;
+    el.classList.remove("hidden", "show"); el.classList.toggle("win", c.type === "win");
+    void el.offsetWidth; el.classList.add("show");
+  };
+  if (gen) reveal(); else { const im = $("cutImg"); Promise.race([im.decode ? im.decode() : Promise.resolve(), new Promise(r => setTimeout(r, 350))]).catch(() => { }).then(reveal); }
   const chip = i => `<span class="chip" style="--c:${S.players[i].color}">${esc(S.players[i].name)}</span>`;
   $("cutCap").innerHTML = c.type === "win"
     ? `${chip(c.winner)} <span class="cutTxt">je kralj ostrva!</span>`
     : `${chip(c.att)} <span class="cutTxt">napada</span> ${chip(c.def)}`;
-  el.classList.remove("hidden", "show"); el.classList.toggle("win", c.type === "win");
-  void el.offsetWidth; el.classList.add("show");
   if (c.type === "win") { sfx.win(); winPlayed = true; } else sfx.hit();
   if (navigator.vibrate && c.type !== "win") navigator.vibrate(60);
 }
@@ -491,7 +508,7 @@ if (window.ResizeObserver) new ResizeObserver(() => document.documentElement.sty
 
 // ---------- performanse: pauziraj animacije kad je mapa prekrivena, automatski "lite" na slabim uređajima ----------
 const cover = () => document.body.classList.toggle("covered", ["duel", "over", "rules", "cut"].some(i => !$(i).classList.contains("hidden")) || document.hidden);
-new MutationObserver(cover).observe(document.getElementById("app"), { subtree: true, attributes: true, attributeFilter: ["class"] });
+{ const mo = new MutationObserver(cover); ["duel", "over", "rules", "cut"].forEach(i => mo.observe($(i), { attributes: true, attributeFilter: ["class"] })); }
 document.addEventListener("visibilitychange", cover);
 (function fpsWatch() {
   const saved = localStorage.getItem("pirati-lite");
